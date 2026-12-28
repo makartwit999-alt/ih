@@ -60,6 +60,7 @@
         </article>
         ${S.sent ? '' : '<div class="nav end"><button type="button" class="b1" data-act="send">Сдать работу</button><button type="button" class="b3" data-act="again">Другой вариант</button></div><div class="msg" role="status" data-warn></div>'}`;
       if (S.sent) el.querySelectorAll('.ans-f > .paper input').forEach(i => { i.readOnly = true; i.tabIndex = -1; });
+      T.fitAll(el);
       const w = el.querySelector('[data-walk]');
       if (w) { const q = PARTS.find(x => x.id === S.open); T.trainer(w, { task: q.task, fixed: P[q.id], lvl: 1, plain: true }); }
     }

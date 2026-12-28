@@ -42,12 +42,18 @@ const lib = () => {
   };
   /* Обрезанный текст: содержимое клетки не должно вылезать за неё */
   const spill = where => $$('.pl td, .pl th, .fig td').forEach(td => { if (td.scrollWidth > td.clientWidth + 3) fail(`${where}: не помещается «${td.textContent.trim().slice(0, 30)}» (${td.scrollWidth} > ${td.clientWidth})`); });
+  /* Ответ в поле виден целиком: и пока пишут, и потом */
+  const clip = where => $$('input[data-in]').forEach(i => {
+    const s = i.nextElementSibling, a = i.getBoundingClientRect(), b = s && s.getBoundingClientRect();
+    if (/\/\d/.test(i.value) && i !== document.activeElement && !s) fail(`${where}: «${i.value}» не стала дробью`);
+    if (s ? b.left < a.left + 1 || b.right > a.right - 1 || b.top < a.top || b.bottom > a.bottom : i.scrollWidth > i.clientWidth + 1) fail(`${where}: в поле не помещается «${i.value}» (${s ? `${Math.round(b.width)}×${Math.round(b.height)} в ${Math.round(a.width)}×${Math.round(a.height)}` : `${i.scrollWidth} > ${i.clientWidth}`})`);
+  });
   const junk = where => { const m = document.body.innerText.match(/undefined|NaN|\[object|\$|@|null/); if (m) fail(`${where}: в тексте «${m[0]}»`); };
   const state = (l, i) => saved().W[`${l.id}/${i}`];
   const built = (l, i) => { const x = l.tasks[i], S = state(l, i), t = T.tasks[x.task]; return [S, t.build(S.fixed && x.fixed ? x.fixed : t.make(T.rng(S.seed), S.lvl))]; };
-  const put = (inp, v) => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); };
+  const put = (inp, v) => { inp.focus(); inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); clip('Пишем ответ'); inp.blur(); clip('Ответ записан'); };
   const txt = v => (v.d === 1 ? String(v.n) : `${v.n}/${v.d}`).replace('-', '−');
-  return { $, $$, T, bad, fail, tick, saved, to, wide, tiny, spill, junk, state, built, put, txt };
+  return { $, $$, T, bad, fail, tick, saved, to, wide, tiny, spill, clip, junk, state, built, put, txt };
 };
 
 /* Разбор: все уроки, все шаги, каждое число; ширина и подсветка */
@@ -168,7 +174,7 @@ const solve = async () => {
 
 /* Теория, экзамен, сохранение */
 const rest = async () => {
-  const { $, $$, T, bad, fail, to, wide, junk, saved, put, txt, tick } = (window.L = window.L || (0, eval)('(' + window.LIB + ')')());
+  const { $, $$, T, bad, fail, to, wide, clip, junk, saved, put, txt, tick } = (window.L = window.L || (0, eval)('(' + window.LIB + ')')());
   await to('inv-8');
   $('[data-hide]').click();
   if ($$('.wr.shut').length !== 10) fail(`Теория: спрятано блоков ${$$('.wr.shut').length}`);
@@ -200,6 +206,7 @@ const rest = async () => {
     $('[data-act="send"]').click();
     if (round === 2) { if (!/Пустые номера: 2, 3.1, 3.2, 4.2/.test($('[data-warn]').textContent)) fail('Экзамен: нет предупреждения о пустых номерах'); $('[data-act="send"]').click(); }
     const want = round === 2 ? 4 : 31;
+    wide('экзамен после сдачи'); clip('экзамен после сдачи');
     if (parseInt($('.result .pen').textContent, 10) !== want) fail(`Экзамен: ${$('.result .pen').textContent}, ждали ${want}. ${$$('.ans-f .no').map(x => x.textContent).join(' / ')}`);
     $$('[data-tick]').forEach(c => c.click());
     if (parseInt($('.result .pen').textContent, 10) !== want + 9) fail(`Экзамен с теорией: ${$('.result .pen').textContent}`);

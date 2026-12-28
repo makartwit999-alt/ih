@@ -207,7 +207,7 @@
 
     /* ---------- После отрисовки: подсветка, цикл, рисунок ---------- */
     function after() {
-      T.drawPaths(el);
+      T.drawPaths(el); T.fitAll(el);
       if (S.mode === 'solo') return;
       const g = step.go;
       if (g.type === 'pick') {

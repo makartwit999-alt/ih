@@ -187,6 +187,7 @@
   }
   page.addEventListener('click', e => { const b = e.target.closest('[data-jump]'); if (b) document.getElementById(b.dataset.jump).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
   addEventListener('hashchange', () => show());
+  ['input', 'focusin', 'focusout'].forEach(k => page.addEventListener(k, e => { if (e.target.dataset.in) T.fit(e.target, k !== 'focusout'); }));
 
   const start = data => {
     const s = load(), d = data || {};

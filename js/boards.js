@@ -13,7 +13,7 @@
     if (c.dash) return `<button type="button" class="num dash" data-tip="${esc(c.tip)}">—</button>`;
     if (c.ask && ctx.doing && !ctx.ok.has(key)) {
       const id = 'in-' + ctx.uid + '-' + key.replace(/:/g, '-');
-      const box = `<input id="${id}" data-in="${key}" class="${ctx.bad.has(key) ? 'bad' : ''}" value="${esc(ctx.vals[key] || '')}" inputmode="${ctx.touch ? 'none' : 'text'}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-label="Впиши число"${ctx.bad.has(key) ? ' aria-invalid="true"' : ''}>`;
+      const box = `<span class="fld"><input id="${id}" data-in="${key}" class="${ctx.bad.has(key) ? 'bad' : ''}" value="${esc(ctx.vals[key] || '')}" inputmode="${ctx.touch ? 'none' : 'text'}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-label="Впиши число"${ctx.bad.has(key) ? ' aria-invalid="true"' : ''}></span>`;
       return c.over ? `<span class="fr in"><span>${box}</span><span>${c.over}</span></span>` : box;
     }
     const n = c.over ? T.fr(c.v.n, c.over) : num(c.v);
@@ -98,6 +98,28 @@
 
   T.renderBoard = (b, ctx) => kinds[b.kind](b, ctx);
   T.show = (boards, extra) => boards.map(b => T.renderBoard(b, { open: false, doing: false, ok: new Set(), bad: new Set(), vals: {}, uid: 's', ...extra })).join('');
+
+  /* Ответ в поле виден целиком. Пока в поле пишут, оно растёт, в таблице — поверх соседних клеток.
+     Потом дробь встаёт «этажами», как в тетради: 16/3 под цифрами становится настоящей дробью */
+  const FRAC = /^\s*([−–-]?)\s*(\d+)\s*\/\s*(\d+)\s*$/;
+  let pen;
+  T.fit = (inp, live) => {
+    if (!inp.isConnected) return;
+    const seen = inp.nextElementSibling, m = live ? null : FRAC.exec(inp.value);
+    if (seen) seen.remove();
+    inp.style.cssText = '';
+    inp.classList.toggle('as-fr', !!m);
+    if (m) { inp.insertAdjacentHTML('afterend', `<span class="seen" aria-hidden="true">${m[1] && '−'}${T.fr(m[2], m[3])}</span>`); return; }
+    if (inp.value.trim().length < 3 || !inp.offsetWidth) return;
+    const c = getComputedStyle(inp), size = parseFloat(c.fontSize), row = !!inp.closest('.ln'), edge = 2 * parseFloat(c.borderLeftWidth), room = inp.offsetWidth - edge;
+    pen = pen || document.createElement('canvas').getContext('2d');
+    pen.font = `${c.fontWeight} ${size}px ${c.fontFamily}`;
+    const need = Math.ceil(pen.measureText(inp.value).width) + 2, over = Math.min(need + 4 - room, 90); // 4 — отступы внутри поля
+    if (over <= 0) return;
+    if (row || live) Object.assign(inp.style, { width: inp.offsetWidth + over + 'px' }, row ? {} : { marginInline: -over / 2 + 'px', position: 'relative', zIndex: 5 });
+    else Object.assign(inp.style, { padding: 0, fontSize: Math.floor(size * room / need * 2) / 2 + 'px' });
+  };
+  T.fitAll = root => root.querySelectorAll('input[data-in]').forEach(i => T.fit(i, i === document.activeElement));
 
   /* Линия цикла поверх транспортной таблицы */
   T.drawPaths = root => root.querySelectorAll('.tp[data-path]').forEach(fig => {

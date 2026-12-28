@@ -198,6 +198,13 @@ button.num:hover { box-shadow: inset 0 0 0 2px var(--line); }
 .dash { color: var(--soft); }
 .bd input { width: calc(var(--g) * 2.5 - 8px); height: calc(var(--g) * 2 - 8px); text-align: center; padding: 0 2px; border: 2px solid var(--ink); border-radius: 4px; background: var(--paper); font: 500 18px/1 var(--math); vertical-align: middle; }
 .bd input.bad { border-color: var(--red); color: var(--red); }
+.fld { display: inline-grid; vertical-align: middle; }
+.fld > * { grid-area: 1 / 1; }
+.bd input.as-fr { color: transparent; height: calc(var(--g) * 2 - 3px); margin-block: -2.5px; }
+.seen { place-self: center; display: inline-flex; align-items: center; pointer-events: none; font: 500 20px/1 var(--math); }
+.seen .fr { font-size: .78em; }
+.bad + .seen { color: var(--red); }
+@media (forced-colors: active) { .seen { display: none; } }
 .fr.in { font-size: 18px; vertical-align: middle; }
 .fr.in > span:first-child { padding-bottom: 3px; }
 .mxw { display: flex; }
@@ -484,6 +491,9 @@ summary { cursor: pointer; min-height: 44px; display: list-item; line-height: 44
   .sx thead th { font-size: 13px; letter-spacing: -.02em; }
   .sx tbody th { font-size: 18px; }
   .bd input { font-size: 17px; }
+  .seen { font-size: 18px; }
+  .sx .seen { font-size: 17px; }
+  .sx .seen .fr > span { padding: 0 .05em; }
   .sx input { width: calc(var(--g) * 2 - 3px); }
   .tp th { width: calc(var(--g) * 3); }
   .tp td { width: calc(var(--g) * 3); }
