@@ -32,7 +32,8 @@
         return `<td data-k="${key}" class="${k === b.bar ? 'bar ' : ''}${c.cls || ''}">${body}</td>`;
       }).join('') + '</tr>').join('');
       const side = b.side ? `<div class="side">${b.cells.map((_, r) => `<span>${b.side[r]}</span>`).join('')}</div>` : '';
-      return `${b.sign ? `<span class="sign">${b.sign}</span>` : ''}<figure class="bd mx" data-b="${b.id}">${cap(b.title)}<div class="mxw">${side}<div class="br"><table>${rows}</table></div></div></figure>`;
+      const fig = `<figure class="bd mx" data-b="${b.id}">${cap(b.title)}<div class="mxw">${side}<div class="br"><table>${rows}</table></div></div></figure>`;
+      return b.sign ? `<div class="grp"><span class="sign">${b.sign}</span>${fig}</div>` : fig;
     },
 
     lines(b, ctx) {

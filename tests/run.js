@@ -41,12 +41,19 @@ function equalities(where, html) {
     if (!sides.every(x => eq(x, sides[0]))) fail(where, `неверное равенство «${run}» в «${text}»`);
   }
 }
+/* Склейка коротких равенств не должна ломать вложенность тегов и менять сам текст */
+function wrapped(where, h) {
+  const t = T.tidy(h), open = [];
+  for (const [, close, name] of t.matchAll(/<(\/?)([a-z]+)[^>]*>/g)) if (!close) open.push(name); else if (open.pop() !== name) return fail(where, `теги перепутаны: ${t}`);
+  if (open.length || plain(t) !== plain(h)) fail(where, `склейка испортила текст: ${t}`);
+}
 const badText = /undefined|NaN|\[object|null|(^|[\s(])-\d/;
 function text(where, ...list) {
   for (const h of list.flat()) {
     if (h === undefined || h === null || h === '') continue;
     if (typeof h !== 'string') { fail(where, 'не строка: ' + JSON.stringify(h)); continue; }
     if (badText.test(plain(h))) fail(where, `мусор в тексте: ${plain(h)}`);
+    wrapped(where, h);
     equalities(where, h);
   }
 }

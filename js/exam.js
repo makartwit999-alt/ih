@@ -34,6 +34,7 @@
         res[q.id] = { ok, blank, bad: odd.length ? odd : f.accept ? [] : bad.map(b => b[0]), why: blank ? 'Ответа нет.' : odd.length ? 'Выделенное не похоже на число.' : empty.length ? 'Заполнено не всё.' : ok ? '' : (f.wrong && f.wrong(get)) || 'Ответ не сходится.' };
       }
     }
+    const praise = n => (n >= 34 ? 'Отличный результат' : n >= 20 ? 'Половина баллов уже есть' : 'Видно, с чего начать');
     const score = () => PARTS.reduce((s, q) => s + (res[q.id] && res[q.id].ok ? q.pts : 0), 0) + T.theory.checklist.reduce((s, [, w], i) => s + (S.tick[i] ? w : 0), 0);
 
     const part = (q, given = '') => {
@@ -47,7 +48,7 @@
     function draw() {
       const lp = T.lp.given(P.lp1), g = T.system('g', P.gauss.A, P.gauss.b), t = T.tr.given(P.tr1), sum = S.sent ? score() : 0;
       el.innerHTML = `
-        ${S.sent ? `<div class="result" id="result" tabindex="-1"><p class="pen">${sum}<small>из ${MAX}</small></p><div><h2>${sum >= 34 ? 'Отличный результат' : sum >= 20 ? 'Больше половины уже есть' : 'Видно, с чего начать'}</h2>
+        ${S.sent ? `<div class="result" id="result" tabindex="-1"><p class="pen">${sum}<small>из ${MAX}</small></p><div><h2>${praise(sum)}</h2>
           <p>Под каждым номером написано, что не сошлось. Теорию оцени по списку в первом задании: баллы за неё добавятся сюда.</p><div class="nav"><button type="button" class="b1" data-act="again">Новый вариант</button></div></div></div>` : ''}
         <article class="sheet long"><h2>Вариант №${100 + S.seed % 900}</h2>
           <section><p><b>1.</b> (9 баллов) Обратная матрица. Условия обратимости матрицы.</p>
@@ -82,7 +83,7 @@
       const i = e.target.dataset.tick;
       if (i === undefined) return;
       S.tick[+i] = e.target.checked; save(); cfg.onDone(score());
-      el.querySelector('.pen').innerHTML = `${score()}<small>из ${MAX}</small>`;
+      el.querySelector('.pen').innerHTML = `${score()}<small>из ${MAX}</small>`; el.querySelector('#result h2').textContent = praise(score());
     });
     const step = from => {
       const all = [...el.querySelectorAll('.ans-f > .paper input')], n = all[all.indexOf(from) + 1];

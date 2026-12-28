@@ -24,7 +24,7 @@
       'Значит, матрица $1/(det A) * A^*$ и есть обратная к $A$.',
     ], 'Мы не просто сказали «обратная есть», а построили её. «Транспонированная» — значит строки и столбцы поменяли местами. Делить можно как раз потому, что определитель не ноль.'],
     ['Формула', [
-      '$A^-1 = 1/(det A) * A^*$. В матрице $A^*$ в $i$-й строке и $j$-м столбце стоит дополнение $A<sub>ji</sub>$. Здесь $A<sub>ij</sub> = (-1)<sup>i+j</sup> * M<sub>ij</sub>$, а $M<sub>ij</sub>$ — минор: определитель матрицы без $i$-й строки и $j$-го столбца.',
+      '$A^-1 = 1/(det A) * A^*$. В матрице $A^*$ в $i$-й строке и $j$-м столбце стоит дополнение $A<sub>ji</sub>$. Здесь $A<sub>ij</sub> = (-1)<sup class="it">i+j</sup> * M<sub>ij</sub>$, а $M<sub>ij</sub>$ — минор: определитель матрицы без $i$-й строки и $j$-го столбца.',
     ], 'Номера $i$ и $j$ специально переставлены — это и есть «перевернуть таблицу».'],
     ['Равносильные условия', [
       'Матрица $A$ порядка $n$ обратима, если выполнено любое из условий: $det A != 0$; ранг $A$ равен $n$; строки (столбцы) $A$ линейно независимы; система $A * x = 0$ имеет только нулевое решение.',
@@ -37,14 +37,11 @@
     ], 'Во втором порядок переворачивается, как с обувью: надеваем носки, потом ботинки, а снимаем сначала ботинки.'],
   ];
 
-  /* Дробь «1 / det A» формулой этажами */
-  const math = s => tx(s.replace(/1\/\(det A\)/g, '<span class="fr"><span>1</span><span>det@A</span></span>')).replace(/det@(<i class="v">A<\/i>|A)/g, 'det&nbsp;<i class="v">A</i>');
-
   function answer() {
     return p('Вопрос звучит так: «Обратная матрица. Условия обратимости матрицы». За него дают 9 баллов — столько же, сколько за метод потенциалов.',
       'Крупный текст можно писать на листе. Серым рядом — что он значит. Критериев оценки в билете нет, поэтому пиши всё: определение, теорему с доказательством, формулу и пример.') +
       `<p><button type="button" class="b2" data-hide aria-pressed="false">Спрятать текст и проверить себя</button></p>
-      <div class="ans">${ANSWER.map(([t, w, m]) => `<section><h3>${t}</h3><div class="wr" data-open><div>${w.map(x => `<p>${math(x)}</p>`).join('')}</div></div><p class="mean">${math(m)}</p></section>`).join('')}
+      <div class="ans">${ANSWER.map(([t, w, m]) => `<section><h3>${t}</h3><div class="wr" data-open><div>${w.map(x => `<p>${tx(x)}</p>`).join('')}</div></div><p class="mean">${tx(m)}</p></section>`).join('')}
         <section><h3>Пример</h3><div class="wr" data-open><div>
           ${p('$det A = 1 * 4 - 2 * 3 = -2 != 0$, значит, матрица обратима.')}
           ${T.show([matrix('p', [[1, 2], [3, 4]], { title: T.v('A') }), matrix('q', [[-2, 1], [F(3, 2), F(-1, 2)]], { title: T.Ainv })])}
@@ -105,11 +102,11 @@
     const slip = () => { if (clean) { clean = false; wrong++; } };
     const draw = (msg = '') => {
       const q = QUIZ[i];
-      const body = q.type === 'one' ? `<div class="opts col">${view.map((o, k) => `<button type="button" data-o="${k}" class="${done && o.ok ? 'right' : o.hit ? 'wrong' : done ? 'off' : ''}" ${done || o.hit ? 'disabled' : ''}>${math(o.t)}</button>`).join('')}</div>`
-        : q.type === 'order' ? `<ol class="got">${view.filter(o => o.k < view.got).sort((a, b) => a.k - b.k).map(o => `<li>${math(o.t)}</li>`).join('')}</ol>${done ? '' : `<p class="ask">${view.got ? 'Что дальше?' : 'Нажимай на строчки по порядку.'}</p>`}<div class="opts col">${view.map((o, k) => (o.k < view.got ? '' : `<button type="button" data-o="${k}">${math(o.t)}</button>`)).join('')}</div>`
-        : `<ul class="yn">${view.map((o, k) => `<li><span>${math(o.t)}</span><span class="seg" role="group" aria-label="Верно или нет">${[true, false].map(a => `<button type="button" data-o="${k}" data-a="${a}" aria-pressed="${o.done === a}" class="${o.done === a ? 'right' : o.hit === a ? 'wrong' : ''}" ${o.done !== undefined || o.hit === a ? 'disabled' : ''}>${a ? 'Да' : 'Нет'}</button>`).join('')}</span></li>`).join('')}</ul>`;
-      el.innerHTML = `<div class="pl-top"><p class="cnt">Вопрос ${i + 1} из ${n}</p></div><p class="qq">${math(q.q)}</p>${body}
-        <div class="msg" role="status">${msg}</div>${done ? `<p class="after">${math(q.tell)}</p><div class="nav"><button type="button" class="b1" data-next>${i < n - 1 ? 'Дальше' : 'Узнать результат'}</button></div>` : ''}`;
+      const body = q.type === 'one' ? `<div class="opts col">${view.map((o, k) => `<button type="button" data-o="${k}" class="${done && o.ok ? 'right' : o.hit ? 'wrong' : done ? 'off' : ''}" ${done || o.hit ? 'disabled' : ''}>${tx(o.t)}</button>`).join('')}</div>`
+        : q.type === 'order' ? `<ol class="got">${view.filter(o => o.k < view.got).sort((a, b) => a.k - b.k).map(o => `<li>${tx(o.t)}</li>`).join('')}</ol>${done ? '' : `<p class="ask">${view.got ? 'Что дальше?' : 'Нажимай на строчки по порядку.'}</p>`}<div class="opts col">${view.map((o, k) => (o.k < view.got ? '' : `<button type="button" data-o="${k}">${tx(o.t)}</button>`)).join('')}</div>`
+        : `<ul class="yn">${view.map((o, k) => `<li><span>${tx(o.t)}</span><span class="seg" role="group" aria-label="Верно или нет">${[true, false].map(a => `<button type="button" data-o="${k}" data-a="${a}" aria-pressed="${o.done === a}" class="${o.done === a ? 'right' : o.hit === a ? 'wrong' : ''}" ${o.done !== undefined || o.hit === a ? 'disabled' : ''}>${a ? 'Да' : 'Нет'}</button>`).join('')}</span></li>`).join('')}</ul>`;
+      el.innerHTML = `<div class="pl-top"><p class="cnt">Вопрос ${i + 1} из ${n}</p></div><p class="qq">${tx(q.q)}</p>${body}
+        <div class="msg" role="status">${msg}</div>${done ? `<p class="after">${tx(q.tell)}</p><div class="nav"><button type="button" class="b1" data-next>${i < n - 1 ? 'Дальше' : 'Узнать результат'}</button></div>` : ''}`;
       if (done) el.querySelector('[data-next]').focus({ preventScroll: true });
     };
     const finish = () => {
@@ -124,7 +121,7 @@
       if (t.dataset.next !== undefined) { if (i < n - 1) { i++; setup(); return draw(); } return finish(); }
       if (t.dataset.o === undefined || done) return;
       const q = QUIZ[i], o = view[+t.dataset.o];
-      const ok = m => `<p class="ok">${m}</p>`, no = m => `<p class="no">${math(m)}</p>`;
+      const ok = m => `<p class="ok">${m}</p>`, no = m => `<p class="no">${tx(m)}</p>`;
       if (q.type === 'one') { if (o.ok) { done = true; return draw(ok('Верно!')); } o.hit = true; slip(); return draw(no(o.no)); }
       if (q.type === 'order') {
         if (o.k !== view.got) { slip(); return draw(no(view.got ? 'Не эта строчка. Подумай, что следует прямо из предыдущей.' : 'Начинают не с этого. Сначала записывают то, что нам дано.')); }
@@ -142,7 +139,7 @@
   }
 
   T.theory = {
-    answer, bindAnswer, quiz, math,
+    answer, bindAnswer, quiz,
     intro: () => p('Десять коротких вопросов. Среди них три доказательства, которые нужно собрать по строчкам. Зачёт — не больше одной ошибки.'),
     /* Самопроверка на пробном экзамене: пункт и примерный вес */
     checklist: [['Определение обратной матрицы', 2], ['Обратная матрица единственная, с доказательством', 1], ['Теорема: обратима, когда $det A != 0$', 1], ['Доказательство необходимости', 1], ['Доказательство достаточности', 2], ['Формула через присоединённую матрицу', 1], ['Пример', 1]],

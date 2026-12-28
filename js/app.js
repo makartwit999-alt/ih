@@ -96,7 +96,7 @@
             return `<li><a href="#${l.id}"><span class="cell${d ? ' done' : c ? ' part' : ''}">${d ? '✓' : c || ''}</span><span>${tx(l.title)}${d ? '<span class="vh"> — пройдено</span>' : c ? `<small>${c} из ${all}</small>` : ''}</span></a></li>`; }).join('')}</ol></section>`).join('')}
       </section>
       <section class="wrap soon"><h2>Если времени мало</h2><p class="lede">Иди в таком порядке: сначала то, что быстрее приносит баллы. Перед первым пунктом пройди «Минусы без ошибок».</p>
-        <ol class="plan">${plan.map(([id, n, to, why]) => { sum += T.lessonById[id].exam; return `<li><a href="#${to}">${n}</a><p>${why}</p><div class="bar2"><i style="width:${sum * 1.8}%"></i><span>${T.plural(sum, `${sum} балл`, `${sum} балла`, `${sum} баллов`)}</span></div></li>`; }).join('')}</ol>
+        <ol class="plan">${plan.map(([id, n, to, why]) => { sum += T.lessonById[id].exam; return `<li><a href="#${to}">${n}</a><p>${why}</p><div class="bar2"><i style="--n:${sum / 40}"></i><span>${T.plural(sum, `${sum} балл`, `${sum} балла`, `${sum} баллов`)}</span></div></li>`; }).join('')}</ol>
       </section>
       <section class="twin"><div class="wrap"><div><h2>Пробный экзамен</h2><p>Новый вариант с такими же заданиями и другими числами. Ответы проверяются все сразу, к каждому есть разбор.${P.exams ? ` Лучший результат: ${P.best} из 40.` : ''}</p><a class="b1" href="#exam">Начать вариант</a></div>
         <div><h2>Шпаргалка</h2><p>Порядок действий по каждому заданию, частые ошибки и словарик непонятных слов на одной странице.</p><a class="b2" href="#notes">Открыть</a></div></div></section>`;
@@ -139,9 +139,9 @@
       if (live) live.stop();
       host.replaceWith(box); // новый узел — чтобы не копились обработчики
       W.tab = [l.id, i];
-      live = T.trainer(box, { task: x.task, fixed: x.fixed, lvl: x.lvl, state: W[key], save: s => { W[key] = s; save(); },
+      live = T.trainer(box, { task: x.task, fixed: x.fixed, demo: x.demo, lvl: x.lvl, state: W[key], save: s => { W[key] = s; save(); },
         onSolve(info) {
-          if (info.fixed) return { text: 'Это были числа из твоего варианта. Теперь реши такую же с новыми числами, она пойдёт в зачёт.' };
+          if (info.fixed) return { text: `Это были числа из ${x.demo ? 'объяснения' : 'твоего варианта'}. Теперь реши такую же с новыми числами, она пойдёт в зачёт.` };
           if (!info.clean) return {};
           if (x.lvl && info.lvl < x.lvl) return { text: `Получается. В зачёт идёт уровень «${T.tasks[x.task].levels[x.lvl]}», переходи на него.` };
           const was = isDone(l);

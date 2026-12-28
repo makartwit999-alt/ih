@@ -4,7 +4,7 @@
    solo  — только условие и поля для ответа. */
 (T => {
   'use strict';
-  const { F, num, eq, plain } = T;
+  const { F, num, eq, plain, tidy } = T;
   const MODES = { watch: 'Разбор', do: 'По шагам', solo: 'Без помощи' };
   const touch = () => matchMedia('(pointer: coarse)').matches;
   let uid = 0;
@@ -46,6 +46,11 @@
     return { hide };
   })();
   T.pad = pad;
+  /* Попали в клетку рядом с полем — считаем, что в поле */
+  document.addEventListener('click', e => {
+    const td = !e.target.closest('input, button') && e.target.closest('.bd td'), i = td && td.querySelector('input[data-in]');
+    if (i) i.focus();
+  });
 
   /* Где стоит число: «II строка», «строка x₃» */
   function placeOf(step, key) {
@@ -75,7 +80,8 @@
     return { got, bad, empty, odd };
   };
 
-  const how = lines => (lines.length > 1 ? `<ol>${lines.map(t => `<li>${t}</li>`).join('')}</ol>` : lines.map(t => `<p>${t}</p>`).join(''));
+  const how = lines => (lines.length > 1 ? `<ol>${lines.map(t => `<li>${tidy(t)}</li>`).join('')}</ol>` : lines.map(t => `<p>${tidy(t)}</p>`).join(''));
+  const path = q => (q.from ? tidy(q.from) : T.eqs(q.parts)); // откуда взялось: словами или равенством
 
   T.trainer = function (el, cfg) {
     const task = T.tasks[cfg.task], id = ++uid, lvl0 = cfg.lvl || 0;
@@ -92,10 +98,10 @@
       S.i = Math.min(S.i, B.steps.length - 1);
       step = B.steps[S.i];
     };
-    const start = o => { S = blank(o); build(); draw(); save(); };
+    const start = o => { pad.hide(); S = blank(o); build(); draw(); save(); };
     const go = (i, see) => {
       Object.assign(S, { i, vals: {}, ok: [], bad: [], picked: [], sel: see || null, msg: null, hint: {}, solved: S.mode === 'watch' || i < S.far });
-      step = B.steps[i]; draw(); save();
+      step = B.steps[i]; pad.hide(); draw(); save();
       const top = el.querySelector('.pl-top').getBoundingClientRect().top;
       if (top < 0 || top > innerHeight * 0.6) el.querySelector('.pl-top').scrollIntoView({ block: 'start' });
       if (S.mode === 'do' && !S.solved && !touch()) focusNext();
@@ -115,10 +121,10 @@
         <div class="pl-bar">
           <div class="seg" role="group" aria-label="Как заниматься">${modes.map(m => `<button type="button" data-mode="${m}" aria-pressed="${S.mode === m}">${MODES[m]}</button>`).join('')}</div>
           <div class="pl-new">${task.levels ? `<label><span class="vh">Сложность</span><select id="lvl-${id}" data-lvl>${task.levels.map((t, i) => `<option value="${i}"${i === S.lvl ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
-            ${cfg.fixed && !S.fixed ? '<button type="button" class="b3" data-act="mine">Мой вариант</button>' : ''}<button type="button" class="b2" data-act="new">Новые числа</button></div>
+            <button type="button" class="b2" data-act="new">Новые числа</button>${cfg.fixed && !S.fixed ? `<button type="button" class="b3" data-act="mine">${cfg.demo ? 'Числа из урока' : 'Мой вариант'}</button>` : ''}</div>
         </div>`;
       el.innerHTML = `${bar}
-        <div class="pl-task">${S.fixed && !cfg.plain ? '<p class="note">Числа из твоего варианта</p>' : ''}${S.mode === 'solo' && B.askSolo ? B.askSolo : B.ask}${given ? `<div class="boards">${T.show(given)}</div>` : ''}</div>
+        <div class="pl-task">${S.fixed && !cfg.plain ? `<p class="note">${cfg.demo ? 'Числа из объяснения выше' : 'Числа из твоего варианта'}</p>` : ''}${tidy(S.mode === 'solo' && B.askSolo ? B.askSolo : B.ask)}${given ? `<div class="boards">${T.show(given)}</div>` : ''}</div>
         ${S.mode === 'solo' ? solo() : steps()}`;
       after();
       if (at) { const n = document.getElementById(at); if (n) n.focus({ preventScroll: true }); }
@@ -132,27 +138,30 @@
       const list = T.explained(step).sort((a, b) => (a[1].ord ?? 0) - (b[1].ord ?? 0));
       const rail = n > 1 ? `<ol class="rail" aria-label="Шаги">${B.steps.map((s, i) => `<li><button type="button" data-go="${i}" ${S.mode === 'do' && i > S.far ? 'disabled' : ''} class="${i === S.i ? 'cur' : ''}${i < (S.mode === 'watch' ? S.i : S.far) || (i === S.i && S.mode === 'do' && S.solved) ? ' past' : ''}" aria-label="Шаг ${i + 1}: ${T.esc(plain(s.name))}"${i === S.i ? ' aria-current="step"' : ''}></button></li>`).join('')}</ol>` : '';
       const side = open && list.length;
+      const old = open && !side && boards.some(b => T.cellsOf(b).some(([, c]) => c.past || c.note)); // считать нечего, но прежние числа можно нажать
       return `
         <div class="pl-top">${n > 1 ? `<p class="cnt">Шаг ${S.i + 1} из ${n}</p>` : ''}${rail}</div>
         <div class="pl-cols${S.mode === 'watch' && side ? ' two' : ''}">
           <div class="pl-main">
             <div class="o1"><h4>${step.name}</h4>
-              <div class="say">${say.map(t => `<p>${t}</p>`).join('')}</div>
-              ${step.rule ? `<p class="rule">${step.rule}</p>` : ''}</div>
+              <div class="say">${say.map(t => `<p>${tidy(t)}</p>`).join('')}</div>
+              ${step.rule ? `<p class="rule">${tidy(step.rule)}</p>` : ''}</div>
             <div class="paper o2"><div class="boards${cx.pick && !S.solved ? ' picking' : ''}">${boards.map(b => T.renderBoard(b, cx)).join('')}</div></div>
             ${step.figure && open ? '<div class="fig o3" data-fig></div>' : ''}
-            <div class="o4">${quiz()}<div class="msg" role="status">${S.msg ? `<div class="${S.msg[0]}">${S.msg[1]}</div>` : ''}</div></div>
-            <div class="o6">${open && step.after ? `<p class="after">${step.after}</p>` : ''}${buttons(last)}</div>
+            <div class="o4">${quiz()}<div class="msg" role="status">${told()}</div></div>
+            ${old ? '<p class="tip o4">Нажми на любое число в таблице — увидишь, откуда оно взялось.</p>' : ''}
+            <div class="o6">${open && step.after ? `<p class="after">${tidy(step.after)}</p>` : ''}${buttons(last)}</div>
           </div>
           <div class="pl-side"><div class="why o5" data-why aria-live="polite"></div>${side ? calcList(list) : ''}</div>
         </div>`;
     }
 
+    const told = () => (S.msg ? `<div class="${S.msg[0]}">${tidy(S.msg[1])}</div>` : '');
     function quiz() {
       const g = step.go, open = answered();
-      if (g.type === 'choice') return `<div class="quiz"><p class="ask">${g.q}</p><div class="opts">${g.options.map((o, i) =>
-        `<button type="button" data-opt="${i}" class="${open ? (o.ok ? 'right' : 'off') : S.bad.includes('o' + i) ? 'wrong' : ''}" ${open || S.bad.includes('o' + i) ? 'disabled' : ''}>${o.t}</button>`).join('')}</div>${open ? `<p class="tell">${g.tell}</p>` : ''}</div>`;
-      if (g.type === 'pick') return `<div class="quiz">${!open && g.q ? `<p class="ask">${g.q}</p>` : ''}${open ? `<p class="tell">${g.tell}</p>` : ''}</div>`;
+      if (g.type === 'choice') return `<div class="quiz"><p class="ask">${tidy(g.q)}</p><div class="opts">${g.options.map((o, i) =>
+        `<button type="button" data-opt="${i}" class="${open ? (o.ok ? 'right' : 'off') : S.bad.includes('o' + i) ? 'wrong' : ''}" ${open || S.bad.includes('o' + i) ? 'disabled' : ''}>${tidy(o.t)}</button>`).join('')}</div>${open ? `<p class="tell">${tidy(g.tell)}</p>` : ''}</div>`;
+      if (g.type === 'pick') return `<div class="quiz">${!open && g.q ? `<p class="ask">${tidy(g.q)}</p>` : ''}${open ? `<p class="tell">${tidy(g.tell)}</p>` : ''}</div>`;
       return '';
     }
 
@@ -180,7 +189,7 @@
       const rows = list.map(([k, c]) => {
         const [row] = placeOf(step, k), head = row && row !== prev && step.boards.length ? `<h6>${row}</h6>` : '';
         prev = row;
-        return `${head}<button type="button" class="cx" data-cell="${k}"><b>${num(c.v)}</b><span>${c.calc.from || T.eqs(c.calc.parts)}</span></button>`;
+        return `${head}<button type="button" class="cx" data-cell="${k}"><b>${num(c.v)}</b><span>${path(c.calc)}</span></button>`;
       }).join('');
       const body = `<div class="cxs">${rows}</div>`;
       return S.mode === 'watch' ? `<section class="all o7"><h5>Все числа этого шага</h5><p class="tip">Нажми на строчку или на число в таблице. Подсветятся клетки, из которых оно получилось.</p>${body}</section>`
@@ -190,9 +199,9 @@
     function solo() {
       const f = B.final;
       return `<div class="pl-top"></div><h4>Твой ответ</h4>
-        <div class="say"><p>Реши на бумаге и впиши ответ. Дробь пиши через черту: 16/3.${f.note ? ' ' + f.note : ''}</p></div>
+        <div class="say"><p>Реши на бумаге и впиши ответ. Дробь пиши через черту: 16/3.${f.note ? ' ' + tidy(f.note) : ''}</p></div>
         <div class="paper"><div class="boards">${f.boards.map(b => T.renderBoard(b, ctx())).join('')}</div></div>
-        <div class="msg" role="status">${S.msg ? `<div class="${S.msg[0]}">${S.msg[1]}</div>` : ''}</div>
+        <div class="msg" role="status">${told()}</div>
         ${S.done ? finish() : `<div class="nav"><button type="button" class="b1" data-act="check">Проверить</button><button type="button" class="b3" data-act="solution">Показать разбор</button></div>`}`;
     }
 
@@ -237,8 +246,8 @@
       S.sel = key;
       const [row, col] = placeOf(step, key), at = [row, col].filter(Boolean).join(', ');
       box.innerHTML = `<p class="wh">Откуда взялось <b>${num(c.v)}</b>${at ? ` <small>${at}</small>` : ''}</p>
-        ${c.calc ? `<p class="eq">${c.calc.from || T.eqs(c.calc.parts)}</p>${how(c.calc.more)}` : was ? `<p class="eq">${was.c.calc.from || T.eqs(was.c.calc.parts)}</p>
-          <p>Посчитано раньше, на шаге ${was.i + 1}. <button type="button" class="b3" data-go="${was.i}" data-see="${was.k}">Открыть шаг ${was.i + 1}</button></p>` : `<p>${c.note}</p>`}`;
+        ${c.calc ? `<p class="eq">${path(c.calc)}</p>${how(c.calc.more)}` : was ? `<p class="eq">${path(was.c.calc)}</p>
+          <p>Посчитано раньше, на шаге ${was.i + 1}. <button type="button" class="b3" data-go="${was.i}" data-see="${was.k}">Открыть шаг ${was.i + 1}</button></p>` : `<p>${tidy(c.note)}</p>`}`;
     }
 
     /* ---------- Проверка ---------- */
@@ -284,7 +293,7 @@
       else if (empty.length) say('hm', 'Заполни все поля.');
       else {
         const get = k => got.get(k), good = f.accept ? f.accept(get) : !bad.length;
-        if (good) { S.done = true; report(); say('ok', 'Верно!'); cells.forEach(([k, c]) => { c.v = got.get(k); }); return draw(), save(); }
+        if (good) { S.done = true; report(); say('ok', 'Верно!'); cells.forEach(([k, c]) => { c.v = got.get(k); }); pad.hide(); draw(); save(); return el.querySelector('.done').scrollIntoView({ block: 'nearest' }); }
         S.errs++;
         say('no', (f.wrong && f.wrong(get)) || 'Пока не сходится. Проверь знаки и вычисления.');
       }

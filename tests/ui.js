@@ -11,25 +11,50 @@ const lib = () => {
   const $ = (q, el = document) => el.querySelector(q), $$ = (q, el = document) => [...el.querySelectorAll(q)];
   const T = window.T, bad = [];
   const fail = m => { if (bad.length < 25) bad.push(m); };
+  /* Склейка коротких равенств не должна путать вложенность тегов: браузер такое молча «чинит» */
+  const glue = T.tidy;
+  T.tidy = h => {
+    const t = glue(h), open = [];
+    for (const [, close, name] of t.matchAll(/<(\/?)([a-z]+)[^>]*>/g)) if (!close) open.push(name); else if (open.pop() !== name) { fail('Перепутаны теги: ' + t.slice(0, 200)); break; }
+    return t;
+  };
   const tick = () => new Promise(r => setTimeout(r, 0));
   const saved = () => JSON.parse(localStorage.getItem('variant6'));
   const to = async id => { location.hash = '#' + id; await tick(); await tick(); };
-  const wide = where => { const w = document.documentElement.scrollWidth; if (w > innerWidth) fail(`${where}: страница шире экрана, ${w} > ${innerWidth}`); };
+  /* Страница обрезает лишнее по бокам, поэтому мало сравнить ширину: ищем всё, что вылезло за край */
+  const wide = where => {
+    const w = document.documentElement.scrollWidth;
+    if (w > innerWidth) fail(`${where}: страница шире экрана, ${w} > ${innerWidth}`);
+    for (const n of $$('#page *')) {
+      const r = n.getBoundingClientRect();
+      if (r.width && (r.right > innerWidth + 1 || r.left < -1) && !n.closest('.paper, svg')) { fail(`${where}: за краем экрана «${n.textContent.trim().slice(0, 30)}» (${n.tagName}.${n.className}, ${Math.round(r.left)}…${Math.round(r.right)})`); break; }
+    }
+  };
+  /* Мелкий текст: меньше 13px бывают только индексы и числа в дробях */
+  const tiny = where => {
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode());) {
+      const p = n.parentElement;
+      if (!n.data.trim() || p.closest('sub, sup, .fr, .vh, option, script') || !p.getClientRects().length) continue;
+      const f = parseFloat(getComputedStyle(p).fontSize);
+      if (f < 13) { fail(`${where}: мелкий текст ${f}px «${n.data.trim().slice(0, 30)}»`); break; }
+    }
+  };
   /* Обрезанный текст: содержимое клетки не должно вылезать за неё */
   const spill = where => $$('.pl td, .pl th, .fig td').forEach(td => { if (td.scrollWidth > td.clientWidth + 3) fail(`${where}: не помещается «${td.textContent.trim().slice(0, 30)}» (${td.scrollWidth} > ${td.clientWidth})`); });
-  const junk = where => { const m = document.body.innerText.match(/undefined|NaN|\[object|\$|null/); if (m) fail(`${where}: в тексте «${m[0]}»`); };
+  const junk = where => { const m = document.body.innerText.match(/undefined|NaN|\[object|\$|@|null/); if (m) fail(`${where}: в тексте «${m[0]}»`); };
   const state = (l, i) => saved().W[`${l.id}/${i}`];
   const built = (l, i) => { const x = l.tasks[i], S = state(l, i), t = T.tasks[x.task]; return [S, t.build(S.fixed && x.fixed ? x.fixed : t.make(T.rng(S.seed), S.lvl))]; };
   const put = (inp, v) => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); };
   const txt = v => (v.d === 1 ? String(v.n) : `${v.n}/${v.d}`).replace('-', '−');
-  return { $, $$, T, bad, fail, tick, saved, to, wide, spill, junk, state, built, put, txt };
+  return { $, $$, T, bad, fail, tick, saved, to, wide, tiny, spill, junk, state, built, put, txt };
 };
 
 /* Разбор: все уроки, все шаги, каждое число; ширина и подсветка */
 const watch = async () => {
-  const { $, $$, T, bad, fail, to, wide, spill, junk, built } = (window.L = window.L || (0, eval)('(' + window.LIB + ')')());
+  const { $, $$, T, bad, fail, to, wide, tiny, spill, junk, built } = (window.L = window.L || (0, eval)('(' + window.LIB + ')')());
   let numbers = 0, steps = 0, clicks = 0, links = 0;
-  for (const id of ['start', 'exam', 'notes']) { await to(id); wide(id); junk(id); }
+  for (const id of ['start', 'exam', 'notes']) { await to(id); wide(id); tiny(id); junk(id); }
   for (const l of T.lessons) {
     await to(l.id); wide(l.id); junk(l.id);
     for (let i = 0; i < l.tasks.length; i++) {
@@ -40,7 +65,7 @@ const watch = async () => {
         for (let k = 0; k < n; k++) {
           if (k) $(`.rail [data-go="${k}"]`).click();
           const at = `${l.id}/${l.tasks[i].task} шаг ${k + 1}${round ? '' : ' (вариант 6)'}`, step = built(l, i)[1].steps[k];
-          steps++; wide(at); spill(at); junk(at);
+          steps++; wide(at); spill(at); junk(at); if (!round) tiny(at);
           const cells = new Map(step.boards.flatMap(T.cellsOf));
           for (const b of $$('.cx')) {
             b.click(); numbers++;
@@ -185,11 +210,45 @@ const rest = async () => {
   return { bad, note: 'теория, экзамен и сохранение' };
 };
 
+/* Экранная клавиатура: решаем настоящими касаниями, как на телефоне */
+const taps = async p => {
+  const bad = [], fail = m => bad.push(m), key = k => p.locator(`.pad [data-p="${k}"]`).tap();
+  const value = () => p.evaluate(() => (document.activeElement.dataset.in ? document.activeElement.value : null));
+  const type = async s => { for (const ch of s) await key(ch); };
+  /* Ответы в том порядке, в каком стоят поля */
+  const answers = (id, i, solo) => p.evaluate(([l, k, s]) => {
+    const L = window.L = window.L || (0, eval)('(' + window.LIB + ')')(), [S, B] = L.built(window.T.lessonById[l], k);
+    const cells = new Map((s ? B.final : B.steps[S.i]).boards.flatMap(window.T.cellsOf));
+    return L.$$('.pl input[data-in]').map(x => L.txt(cells.get(x.dataset.in).v));
+  }, [id, i, solo]);
+  /* Поле, в которое пишут, видно целиком и не спрятано под клавишами */
+  const seen = async at => { if (!await p.evaluate(() => { const r = document.activeElement.getBoundingClientRect(), k = document.querySelector('.pad').getBoundingClientRect(); return r.top >= 0 && r.bottom <= k.top; })) fail(`${at}: поле закрыто клавиатурой`); };
+  let cells = 0;
+  const go = async (id, tab, solo) => {
+    await p.evaluate(h => { location.hash = '#' + h; }, id); await p.waitForSelector('.pl');
+    if (tab) await p.locator(`[data-tab="${tab}"]`).tap();
+    await p.locator(`.pl [data-mode="${solo ? 'solo' : 'do'}"]`).tap();
+    if (await p.locator('.pad').isVisible()) fail(`${id}: клавиатура открылась сама`);
+    await p.locator('.pl input[data-in]').first().tap();
+    if (!await p.locator('.pad').isVisible()) return fail(`${id}: клавиатура не появилась`);
+    await type('−12/7'); if (await value() !== '−12/7') fail(`${id}: набрано «${await value()}» вместо −12/7`);
+    for (let i = 0; i < 5; i++) await key('⌫');
+    if (await value() !== '') fail(`${id}: стирание не работает, осталось «${await value()}»`);
+    const list = await answers(id, tab, solo);
+    for (let i = 0; i < list.length; i++) { await seen(`${id}, поле ${i + 1}`); await type(list[i]); cells++; if (i < list.length - 1) await key('→'); }
+    await key('✓');
+    if (!/Верно!|без единой ошибки/.test(await p.locator('.pl').innerText())) fail(`${id}: верный ответ не принят: ${await p.locator('.msg').innerText()}`);
+    if (await p.locator('.pad').isVisible()) fail(`${id}: клавиатура осталась после ответа`);
+  };
+  await go('gauss-2', 0, false); await go('inv-4', 1, true); await go('gauss-5', 0, true); await go('tr-6', 0, true); await go('lp-7', 0, true);
+  return { bad, note: `клавиатура, заполнено полей ${cells}` };
+};
+
 (async () => {
   const browser = await chromium.launch();
   const jobs = {};
   for (const [w, h] of [[360, 740], [400, 860], [720, 1000], [1280, 900]]) jobs['watch' + w] = [w, h, watch];
-  jobs.solve360 = [360, 740, solve]; jobs.solve1280 = [1280, 900, solve]; jobs.rest390 = [390, 844, rest]; jobs.rest1280 = [1280, 900, rest];
+  jobs.solve360 = [360, 740, solve]; jobs.solve1280 = [1280, 900, solve]; jobs.rest390 = [390, 844, rest]; jobs.rest1280 = [1280, 900, rest]; jobs.pad390 = [390, 844, taps];
   let failed = 0;
   const run = async (name, [width, height, fn]) => {
     const t = Date.now(), phone = width < 500;
@@ -197,7 +256,7 @@ const rest = async () => {
     p.on('pageerror', e => errs.push(`${e.message} ${(e.stack || '').split('\n')[1] || ''}`));
     p.on('console', m => m.type() === 'error' && !/ERR_|Failed to load/.test(m.text()) && errs.push(m.text()));
     await p.goto(URL); await p.evaluate(s => { window.LIB = s; }, lib.toString());
-    const res = await p.evaluate(`(${fn.toString()})()`);
+    const res = fn === taps ? await taps(p) : await p.evaluate(`(${fn.toString()})()`);
     const lines = [...new Set([...errs.map(e => 'Ошибка в консоли: ' + e), ...res.bad])];
     if (fn === rest || fn === solve) { // после перезагрузки прогресс на месте
       const before = await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('variant6')).P));

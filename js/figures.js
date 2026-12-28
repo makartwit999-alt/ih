@@ -36,7 +36,7 @@
       s += `<circle cx="${x(a)}" cy="${y}" r="6" class="from"/><circle cx="${x(r)}" cy="${y}" r="7" class="to"/>`;
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.innerHTML = s;
       el.querySelector('#nl-a').textContent = int(a); el.querySelector('#nl-b').textContent = int(b);
-      out.innerHTML = `<b>${int(a)} ${b < 0 ? '−' : '+'} ${Math.abs(b)} = ${int(r)}</b>. ${b ? `От ${int(a)} идём на ${Math.abs(b)} ${dir > 0 ? 'вправо' : 'влево'}. ` : ''}${T.sayAddInt(a, b)}`;
+      out.innerHTML = T.tidy(`<b>${int(a)} ${b < 0 ? '−' : '+'} ${Math.abs(b)} = ${int(r)}</b>. ${b ? `От ${int(a)} идём на ${Math.abs(b)} ${dir > 0 ? 'вправо' : 'влево'}. ` : ''}${T.sayAddInt(a, b)}`);
     };
     const lim = n => Math.max(-10, Math.min(10, n)), limB = n => Math.max(-12, Math.min(12, n));
     bindStep(el, 'nl-a', () => a, n => { a = lim(n); if (Math.abs(a + b) > 20) b = limB(20 * Math.sign(a + b) - a); draw(); });
@@ -57,7 +57,7 @@
         T.matrix('mn', [now], { side: [k ? `II − ${k === 1 ? '' : k + '·'}I` : 'II'], bar: 3 })]);
       el.querySelector('[data-k="mn:0:0"]').classList.add(z ? 'zero' : 'sel');
       el.querySelector('[data-k="mu:1:0"]').classList.add('sa'); el.querySelector('[data-k="mu:0:0"]').classList.add('sc');
-      el.querySelector('.out').innerHTML = z ? `<b>6 − 6 · 1 = 0.</b> Вот он, ноль. Множитель 6, потому что 6 : 1 = 6.` : `Первое число: 6 − ${k} · 1 = ${int(now[0])}. ${now[0] > 0 ? 'Ещё не ноль, прибавь множитель.' : 'Перелёт, убавь множитель.'}`;
+      el.querySelector('.out').innerHTML = T.tidy(z ? `<b>6 − 6 · 1 = 0.</b> Вот он, ноль. Множитель 6, потому что 6 : 1 = 6.` : `Первое число: 6 − ${k} · 1 = ${int(now[0])}. ${now[0] > 0 ? 'Ещё не ноль, прибавь множитель.' : 'Перелёт, убавь множитель.'}`);
     };
     bindStep(el, 'mu-k', () => k, n => { k = Math.max(0, Math.min(9, n)); draw(); });
     draw();
@@ -78,7 +78,7 @@
         if (r === i && c === j) td.classList.add('sel');
       });
       const s = c => (c < 0 ? `(${int(c)})` : c);
-      el.querySelector('.out').innerHTML = `<b>${T.el('M', i, j)} = ${int(m[0][0])} · ${s(m[1][1])} − ${s(m[0][1])} · ${s(m[1][0])} = ${num(d)}.</b> Номера ${i + 1} + ${j + 1} = ${i + j + 2} — ${odd ? 'нечётное, меняем знак' : 'чётное, знак тот же'}: ${T.el('A', i, j)} = ${num(odd ? T.neg(d) : d)}.`;
+      el.querySelector('.out').innerHTML = T.tidy(`<b>${T.el('M', i, j)} = ${int(m[0][0])} · ${s(m[1][1])} − ${s(m[0][1])} · ${s(m[1][0])} = ${num(d)}.</b> Номера ${i + 1} + ${j + 1} = ${i + j + 2} — ${odd ? 'нечётное, меняем знак' : 'чётное, знак тот же'}: ${T.el('A', i, j)} = ${num(odd ? T.neg(d) : d)}.`);
     };
     const hit = e => { const td = e.target.closest('[data-k^="cr:"]'); if (td) { [, i, j] = td.dataset.k.split(':').map(Number); draw(); el.querySelector(`[data-k="cr:${i}:${j}"]`).focus(); } };
     el.addEventListener('click', hit);
@@ -134,12 +134,12 @@
       if (o.slider) {
         el.querySelector('[data-z]').textContent = dec(z);
         const low = Math.min(...poly.map(zAt));
-        out.innerHTML = z > best + 0.02 ? `<b>${v('z')} = ${dec(z)}.</b> Линия уже не задевает закрашенную фигуру: такой прибыли не получить.`
+        out.innerHTML = T.tidy(z > best + 0.02 ? `<b>${v('z')} = ${dec(z)}.</b> Линия уже не задевает закрашенную фигуру: такой прибыли не получить.`
           : z < low - 0.02 ? `<b>${v('z')} = ${dec(z)}.</b> Линия ещё не дошла до закрашенной фигуры: столько мало, договор не выполнен.`
-          : z > best - 0.06 ? `<b>${v('z')} ≈ ${dec(z)}.</b> Линия касается фигуры в одном углу. Дальше некуда — это максимум.` : `<b>${v('z')} = ${dec(z)}.</b> Линия пересекает фигуру: такая прибыль возможна. Попробуй больше.`;
+          : z > best - 0.06 ? `<b>${v('z')} ≈ ${dec(z)}.</b> Линия касается фигуры в одном углу. Дальше некуда — это максимум.` : `<b>${v('z')} = ${dec(z)}.</b> Линия пересекает фигуру: такая прибыль возможна. Попробуй больше.`);
       } else {
         const pt = q => `(${q.map(t => num(t)).join('; ')})`;
-        out.innerHTML = `Путь по углам ${o.path.map(pt).join(' → ')}. Пунктир — точки, где ${v('z')} самая большая.`;
+        out.innerHTML = T.tidy(`Путь по углам ${o.path.map(pt).join(' → ')}. Пунктир — точки, где ${v('z')} самая большая.`);
       }
     };
     if (o.slider) el.querySelector('#lp-z').addEventListener('input', e => { z = +e.target.value; draw(); });
@@ -154,10 +154,10 @@
       const a = 8 - 3 * x, y = 4 - 5 * x, bar = (n, f, val, max) => `<div class="gauge"><span>${n} = ${f}</span><div><i class="${val < -0.001 ? 'neg' : ''}" style="width:${Math.min(100, Math.abs(val) / max * 100)}%"></i></div><b>${dec(val)}</b></div>`;
       el.querySelector('[data-x]').textContent = dec(x);
       el.querySelector('.bars').innerHTML = bar(X(3), `8 − 3${X(2)}`, a, 11) + bar(v('y'), `4 − 5${X(2)}`, y, 11);
-      el.querySelector('.out').innerHTML = y > 0.001 ? `Обе переменные ещё не меньше нуля, ${X(2)} можно увеличивать дальше.`
+      el.querySelector('.out').innerHTML = T.tidy(y > 0.001 ? `Обе переменные ещё не меньше нуля, ${X(2)} можно увеличивать дальше.`
         : y > -0.001 ? `<b>Стоп: ${v('y')} дошла до нуля.</b> Это случилось при ${X(2)} = 4 : 5 = ${num(F(4, 5))} — меньшее из двух отношений. Поэтому из базиса уходит именно ${v('y')}.`
         : a > -0.001 ? `<b>${v('y')} стала отрицательной, так нельзя.</b> Остановиться нужно было раньше, при ${X(2)} = ${num(F(4, 5))}. Второй потолок, 8 : 3 = ${num(F(8, 3))}, уже не важен.`
-        : `Теперь отрицательные обе. Прошли оба потолка: ${num(F(4, 5))} и ${num(F(8, 3))}.`;
+        : `Теперь отрицательные обе. Прошли оба потолка: ${num(F(4, 5))} и ${num(F(8, 3))}.`);
     };
     el.querySelector('#ce-x').addEventListener('input', e => { x = +e.target.value; draw(); });
     draw();
@@ -175,8 +175,8 @@
       el.querySelector('.boards').innerHTML = T.show([b], { done: true });
       Y.forEach((row, r) => row.forEach((x, c) => { if (x < 0) el.querySelector(`[data-k="fl:${r}:${c}"]`).classList.add('wrong'); }));
       T.drawPaths(el);
-      el.querySelector('.out').innerHTML = `Со складов уезжает ${Y.map(row => row.map(int).join(' + ')).map((s, r) => `${s} = ${p.s[r]}`).join('; ')} — суммы не меняются. Стоимость <b>${cost}</b>. ` +
-        (bad ? '<b>В одной клетке груз стал отрицательным</b>, столько перевезти нельзя.' : t === 1 ? 'Стало дешевле на 1. Больше взять нельзя: в клетке с «−» остался ноль.' : t ? '' : 'Прибавь единицу и посмотри, что изменится.');
+      el.querySelector('.out').innerHTML = T.tidy(`Со складов уезжает ${Y.map(row => row.map(int).join(' + ')).map((s, r) => `${s} = ${p.s[r]}`).join('; ')} — суммы не меняются. Стоимость <b>${cost}</b>. ` +
+        (bad ? '<b>В одной клетке груз стал отрицательным</b>, столько перевезти нельзя.' : t === 1 ? 'Стало дешевле на 1. Больше взять нельзя: в клетке с «−» остался ноль.' : t ? '' : 'Прибавь единицу и посмотри, что изменится.'));
     };
     bindStep(el, 'fl-t', () => t, n => { t = Math.max(0, Math.min(3, n)); draw(); });
     draw();

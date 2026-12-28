@@ -70,7 +70,7 @@ window.T = window.T || {};
   const txt = x => { x = F(x); return (x.n < 0 ? '−' : '') + Math.abs(x.n) + (x.d === 1 ? '' : '/' + x.d); };
   const plain = h => String(h)
     .replace(/<span class="fr"[^>]*><span>(\d+)<\/span><span>(\d+)<\/span><\/span>/g, '$1/$2')
-    .replace(/<[^>]+>/g, '');
+    .replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\u2060/g, '');
 
   const mk = c => h => `<mark class="${c}">${typeof h === 'string' ? h : num(h)}</mark>`;
   const ma = mk('a'), mb = mk('b'), mc = mk('c');
@@ -88,7 +88,24 @@ window.T = window.T || {};
     for (const p of parts.flat()) if (!out.length || plain(out[out.length - 1]) !== plain(p)) out.push(p);
     return out;
   };
-  const eqs = parts => parts.map(p => `<span class="pt">${p}</span>`).join(' = ');
+  const eqs = parts => parts.map((p, i) => `<span class="pt">${i ? '= ' : ''}${p}</span>`).join(' ');
+
+  /* Чтобы «10 − 6 = 4» не рвалось на две строки: короткое равенство держим вместе,
+     длинное переносим только перед «=» или перед знаком действия. «2-й» тоже не рвём. */
+  const tidy = (() => {
+    const SP = '(?: |&nbsp;)', till = end => `(?:(?!${end}).)*${end}`, NAME = `<i class="v">${till('</i>')}(?:<sup>[^<]*</sup>)?`;
+    const ONE = `(?:<span class="fr"${till('</span></span>')}|${NAME}|\\d+(?:,\\d+)?(?!\\d)|det${SP}${NAME}|[IV]{1,3}(?![A-Za-z]))`;
+    const ATOM = `(?:<mark[^>]*>|[(−])*${ONE}+(?:\\)|</mark>)*`, RUN = new RegExp(`${ATOM}(?:${SP}[=+−·:×≠≤≥≈]${SP}${ATOM})+`, 'g');
+    const even = s => { let d = 0; for (const t of s.match(/<\/?mark/g) || []) { d += t[1] === '/' ? -1 : 1; if (d < 0) return false; } return !d; };
+    const hold = s => {
+      let tail = '';
+      while (!even(s) && s.endsWith('</mark>')) { s = s.slice(0, -7); tail += '</mark>'; }
+      return (even(s) && plain(s).length <= 24 ? `<span class="nw">${s}</span>` : s) + tail;
+    };
+    return html => String(html).replace(RUN, run => (plain(run).length <= 24 ? hold(run)
+      : run.split(/(?: |&nbsp;)=(?: |&nbsp;)/).map((p, i) => hold((i ? '=&nbsp;' : '') + p)).join(' ')))
+      .replace(/ ([=+−·:×≠≤≥≈]) (?=\S)/g, ' $1&nbsp;').replace(/([\d>])-(?=[а-яё]{1,3}(?![а-яё]))/g, '$1-\u2060');
+  })();
 
   /* 5, −3, 1/2 → «5 − 3 + 1/2» */
   const signedRaw = (ns, d) => ns.map((n, i) =>
@@ -168,11 +185,11 @@ window.T = window.T || {};
     const ns = list.map(x => x.n * (D / x.d));
     const conv = list.filter(x => x.d !== D).map(x => `${num(abs(x))} = ${fr(Math.abs(x.n) * (D / x.d), D)}`);
     if (conv.length)
-      out.push(`Складывать можно только дроби с одинаковым низом. Общий низ — ${D}: ${[...new Set(conv)].join(', ')}.`);
+      out.push(`Складывать можно только дроби с одинаковым низом. Общий низ — ${D}, поэтому ${[...new Set(conv)].join(', ')}.`);
     let s = ns[0];
     const tops = [];
     for (let i = 1; i < ns.length; i++) { tops.push(`${signedRaw([s, ns[i]], 1)} = ${raw(s + ns[i], 1)}`); s += ns[i]; }
-    out.push(`Считаем верх: ${tops.join(', ')}. Низ остаётся ${D}: ${raw(s, D)}.` +
+    out.push(`Считаем верх: ${tops.join(', ')}. Низ остаётся ${D}, выходит ${raw(s, D)}.` +
       (list.length === 2 && sayAddInt(ns[0], ns[1]) ? ' ' + sayAddInt(ns[0], ns[1]) : ''));
     const g = gcd(s, D);
     if (s && g > 1) out.push(`Сокращаем: верх и низ делим на ${g}, получаем ${num(total)}.`);
@@ -218,10 +235,10 @@ window.T = window.T || {};
       ]);
   }
 
-  function product(a, b, ask = `${ma('первое')} × ${mc('второе')}`) {
+  function product(a, b, ask = `${ma('первое')} × ${mc('второе')}`, pen = [ma, mc]) {
     a = F(a); b = F(b);
     const t = mul(a, b), ps = mulParts(a, b);
-    ps[0] = `${ma(a)} · ${mc(par(b))}`;
+    ps[0] = `${pen[0](a)} · ${pen[1](par(b))}`;
     return calc(t, ps, ask, mulLines(a, b), [[neg(t), 'Число верное, а знак — нет. ' + sayMul(a, b)], [add(a, b), 'Это сумма, а нужно умножить.']]);
   }
 
@@ -333,7 +350,7 @@ window.T = window.T || {};
 
   Object.assign(T, {
     gcd, lcm, F, add, neg, sub, mul, div, abs, cmp, eq, isZ, isInt, val, sum, parse,
-    fr, raw, num, par, txt, approx, plain, ma, mb, mc, v, ROM, plural, chain, eqs, signed, signedRaw,
+    fr, raw, num, par, txt, approx, plain, ma, mb, mc, v, ROM, plural, chain, eqs, tidy, signed, signedRaw,
     sayMul, sayAddInt, mulParts, mulLines, sumParts, sumLines, finish,
     calc, row, product, quotient, dot, det2, minus, rng, seed, search, task, tasks,
   });
