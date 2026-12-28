@@ -318,6 +318,9 @@
     }
     return null;
   };
+  /* В каком уроке учат каждому шагу: на него ссылаются числа, посчитанные до упражнения */
+  const LESSONS = { table: 'lp-4', w: 'lp-4', ratio: 'lp-5', prow: 'lp-6', rows: 'lp-6', read1: 'lp-3', zrow: 'lp-8' };
+  const solveFrom = p => { const s = solve(p); T.early(s.steps, 'lp2', LESSONS); return s; };
   task('lp1', {
     name: 'Задание 3.1: опорное решение', levels: LV3, need: 1, exam: 1, make: makeLP,
     build(p) {
@@ -343,12 +346,11 @@
   task('lp2', {
     name: 'Задание 3.2: симплекс-метод', levels: LV3, need: 1, exam: 1, make: makeLP,
     build(p) {
-      const s = solve(p), { vals, z } = s.two;
+      const s = solveFrom(p), { vals, z } = s.two;
       return {
         ...askLP(p, 'Опорное решение уже найдено. Дойди симплекс-методом до максимума.'),
         given: [given(p), table('g2', s.tab1, { title: 'Таблица после задания 3.1' })],
         givenSolo: [given(p)], askSolo: '<p>Реши задачу симплекс-методом.</p>',
-        note: r => (r === 'z' ? 'Это число из цели: их перенесли влево от «=», поэтому знаки поменялись. Переменных, которых в цели нет, — ноль.' : 'Это число из таблицы, которой закончилось задание 3.1. Она стоит выше, в условии.'),
         steps: s.steps.filter(q => q.phase === 2),
         final: {
           boards: [lines('f', [[`${X(1)} = `, { v: vals[0], ask: true }], [`${X(2)} = `, { v: vals[1], ask: true }], [`${Z}<sub>max</sub> = `, { v: z, ask: true }]])],
@@ -363,20 +365,20 @@
 
   const part = (id, name, need, text, pick, lv = LV2) => task(id, {
     name, levels: lv, need, make: (r, lvl) => makeLP(r, lvl ? 1 : 0),
-    build: p => { const s = solve(p); return { ask: `<p>${text}</p>`, steps: pick(s, p) }; },
+    build: p => ({ ask: `<p>${text}</p>`, steps: pick(solveFrom(p)) }),
   });
   part('canon', 'Неравенства → равенства', 2, 'Преврати неравенства в равенства.', s => s.steps.filter(q => q.tag === 'canon'), null);
   part('wrow', 'Первая таблица и строка W', 2, 'Составь первую таблицу для метода искусственного базиса.', s => s.steps.filter(q => ['art', 'table', 'w'].includes(q.tag)));
-  part('zrow', 'Строка z', 2, 'Опорное решение найдено. Составь строку настоящей цели.', s => s.steps.filter(q => q.tag === 'zrow'));
+  part('zrow', 'Строка z', 2, 'Опорное решение уже нашли, от него осталась таблица. Составь для неё строку настоящей цели.', s => s.steps.filter(q => q.tag === 'zrow'));
   const firstRun = (s, tags) => { const from = s.steps.findIndex(q => q.phase === 2 && q.tag === 'in'); return s.steps.slice(from, from + 6).filter(q => tags.includes(q.tag)); };
-  part('choose', 'Выбор столбца и строки', 3, 'Выбери, кого вводить в базис и кого выводить.', s => firstRun(s, ['in', 'ratio', 'out']));
-  part('pivot', 'Пересчёт таблицы', 2, 'Столбец и строка выбраны. Пересчитай таблицу.', s => firstRun(s, ['prow', 'rows']));
+  part('choose', 'Выбор столбца и строки', 3, 'Это таблица из середины решения, её уже посчитали. Выбери, кого вводить в базис и кого выводить.', s => firstRun(s, ['in', 'ratio', 'out']));
+  part('pivot', 'Пересчёт таблицы', 2, 'Это таблица из середины решения. Столбец и строку в ней уже выбрали. Пересчитай её.', s => firstRun(s, ['prow', 'rows']));
   task('readplan', {
     name: 'Читаем решение из таблицы', levels: null, need: 3, make: r => makeLP(r, r.int(0, 1)),
     build(p) {
-      const s = solve(p), st = s.steps.find(q => q.tag === 'read1'), t = st.boards[0];
+      const st = solveFrom(p).steps.find(q => q.tag === 'read1'), t = st.boards[0];
       const l = { ...st.boards[1], rows: st.boards[1].rows.slice(0, -1) };
-      return { ask: '<p>Запиши решение, которое показывает таблица.</p>', steps: [step({ name: 'Кто в базисе и чему равен', say: [st.say[0]], boards: [t, l] })] };
+      return { ask: '<p>Эту таблицу уже посчитали. Запиши решение, которое она показывает.</p>', steps: [step({ name: 'Кто в базисе и чему равен', say: [st.say[0]], boards: [t, l] })] };
     },
   });
 
@@ -388,18 +390,24 @@
       return T.search(r, () => ({ ...makeLP(r, 1), x: [r.int(0, 4), r.int(0, 4)] }), q => (!checkPoint(q, q.x.map(k => F(k)))) === want && q.x[0] + q.x[1] > 0);
     },
     build(p) {
-      const left = p.cons.map(c => T.dot(c.a.map((a, j) => [a, p.x[j]]), `${ma('число перед буквой')} × ${mc('значение буквы')}, всё сложить`, { names: [X(1), X(2)] }));
+      const how = `${ma('число перед буквой')} × ${mc('значение буквы')}, всё сложить`;
+      const left = p.cons.map(c => T.dot(c.a.map((a, j) => [a, p.x[j]]), how, { names: [X(1), X(2)] }));
       const fine = p.cons.map((c, i) => (c.op === 'le' ? cmp(left[i].v, c.b) <= 0 : cmp(left[i].v, c.b) >= 0)), ok = fine.every(Boolean), bad = fine.indexOf(false);
       const z = T.dot(p.c.map((a, j) => [a, p.x[j]]), `${ma('число перед буквой в цели')} × ${mc('значение буквы')}, всё сложить`, { names: [X(1), X(2)] });
-      return { ask: '<p>Проверь точку.</p>', steps: [step({
-        name: 'Подставляем точку в условия', say: ['Вместо букв ставим числа и считаем левую часть каждого условия. Заодно считаем цель.'],
-        boards: [given(p, 's'), lines('x', p.x.map((x, j) => [`${X(j + 1)} = `, auto(x)]), { title: 'Точка' }),
-          lines('k', [...left.map((c, i) => [`${i + 1}-е условие, слева: `, cell(c.v, c, [0, 1].flatMap(j => [[`s:${i}:${j}`, 'a'], [`x:${j}:0`, 'c']]))]), [`цель ${Z} = `, cell(z.v, z, [0, 1].map(j => [`x:${j}:0`, 'c']))]])],
+      return { ask: `<p>Дана точка: ${T.trial(p.x)}. Эти числа придумал тренажёр, вычислять их не нужно. Проверь, разрешают ли её условия.</p>`, steps: [step({
+        name: 'Подставляем точку в условия',
+        say: [`Подставить — значит написать число вместо буквы. Между числом и буквой спрятано умножение, поэтому ${T.linear(p.cons[0].a, [X(1), X(2)])} превращается в ${left[0].parts[0]}.`,
+          'Так считаем левую часть каждого условия, а заодно и цель.'],
+        rule: `слева = ${how}`,
+        boards: [given(p, 's'), T.trialBoard(p.x, 'Точка для проверки', 'в условии'),
+          lines('k', [...left.map((c, i) => [`${i + 1}-е условие, слева: `, cell(c.v, c, [0, 1].flatMap(j => [[`s:${i}:${j}`, 'a'], [`x:${j}:0`, 'c']]), { tag: `L${i}` })]), [`цель ${Z} = `, cell(z.v, z, [0, 1].map(j => [`x:${j}:0`, 'c']))]])],
       }), step({
-        name: 'Разрешена ли точка', say: ['Точка разрешена, если выполнены <b>все</b> условия сразу.'],
-        boards: [given(p, 's'), lines('k', left.map((c, i) => [`${i + 1}-е условие, слева: ${num(c.v)}`]))],
+        name: 'Разрешена ли точка', figure: { type: 'point', p, pt: p.x },
+        say: ['Точка разрешена, если выполнены <b>все</b> условия сразу.', `Строка ${X(1)} ≥ 0, ${X(2)} ≥ 0 выполнена: отрицательных чисел в точке нет. Остались два условия. Слева в них теперь стоит то, что посчитали на прошлом шаге.`],
+        boards: [given(p, 's'), lines('k', left.map((c, i) => [`${i + 1}-е условие: `, auto(c.v, null, [], { was: `#L${i}` }), ` ${REL[p.cons[i].op]} ${num(p.cons[i].b)} `, T.verdict(fine[i])]))],
         go: { type: 'choice', q: 'Точка подходит?', options: [{ t: 'Подходит', ok }, { t: 'Не подходит', ok: !ok }],
-          tell: ok ? `Все условия выполнены. Цель в этой точке равна ${num(z.v)}.` : `${bad + 1}-е условие нарушено: ${num(left[bad].v)} ${REL[p.cons[bad].op]} ${num(p.cons[bad].b)} — неверно.` },
+          tell: ok ? `Все условия выполнены. Цель в этой точке равна ${num(z.v)}.` : `${bad + 1}-е условие нарушено: ${num(left[bad].v)} ${REL[p.cons[bad].op]} ${num(p.cons[bad].b)} — неверно. Поэтому и цель ${num(z.v)} здесь не считается.` },
+        after: 'На экзамене точку не дают: её находят симплекс-методом. Откуда там берутся числа, покажут следующие уроки.',
       })] };
     },
   });

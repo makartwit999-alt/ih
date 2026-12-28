@@ -18,8 +18,9 @@
     }
     const n = c.over ? T.fr(c.v.n, c.over) : num(c.v);
     const cls = 'num' + (c.ask ? ' new' : '') + (c.v.d > 1 || c.over ? ' has-fr' : '');
-    const old = !c.calc && (c.past || c.note) && (!ctx.pick || ctx.done); // посчитано раньше: нажать можно, но с клавиатуры по нему не ходим
-    return old || (c.calc && (ctx.open || ctx.ok.has(key))) ? `<button type="button" class="${cls}" data-cell="${key}"${old ? ' tabindex="-1"' : ''}>${n}</button>` : `<span class="${cls}">${n}</span>`;
+    const now = c.calc && (ctx.open || ctx.ok.has(key));
+    const old = !now && !c.ask && (c.calc || c.past || c.before || c.note) && (!ctx.pick || ctx.done); // стоит здесь ещё до ответа: нажать можно, но с клавиатуры по нему не ходим
+    return now || old ? `<button type="button" class="${cls}" data-cell="${key}"${old ? ' tabindex="-1"' : ''}>${n}</button>` : `<span class="${cls}">${n}</span>`;
   }
 
   const cap = t => (t ? `<figcaption>${t}</figcaption>` : '');

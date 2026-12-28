@@ -15,10 +15,19 @@
     cells: M.map((line, r) => line.map((x, c) => ({ v: F(x), ...(o.cell ? o.cell(r, c, F(x)) : null) }))),
   });
 
+  /* Пояснение к числу, которое стоит в условии: считать нечего, но сказать об этом нужно */
+  T.noteGiven = () => 'Это число дали в условии. Вычислять его не нужно.';
+  /* Числа, которые дали только для проверки: «x₁ = 0, x₂ = 4» */
+  T.trial = xs => xs.map((x, i) => `${v('x', i + 1)} = ${num(x)}`).join(', ');
+  T.trialBoard = (xs, title, where) => T.lines('x', xs.map((x, i) => [`${v('x', i + 1)} = `, T.auto(x)]), { title,
+    note: r => `Это число придумал тренажёр, чтобы было что проверять. Его не вычисляют. Везде, где ${where} стоит ${v('x', +r + 1)}, пишем ${num(xs[r])}.` });
+
   /* Строчки с вычислениями: каждая — массив из текста и клеток */
   T.lines = (id, rows, o = {}) => ({ kind: 'lines', id, rows, ...o });
   /* Текст, который откроется только после того, как решена клетка [r, c] */
   T.later = (r, c, html, hold = '…') => ({ after: [r, c], html, hold });
+  /* «верно» или «неверно» в конце строчки; пока шаг не решён — знак вопроса */
+  T.verdict = ok => T.later('-', '-', ok ? ' — <b class="ok">верно</b>' : ' — <b class="off">неверно</b>', '?');
 
   /* Система уравнений или неравенств */
   T.system = (id, A, b, o = {}) => ({
@@ -92,7 +101,8 @@
   /* Число без своего расчёта получает past — где оно посчитано раньше: { i: шаг, k: ключ, c: клетка }.
      Совпадать должны и место в таблице, и значение, поэтому чужого объяснения число не получит.
      Строчки («lines») на каждом шаге свои, для них место задают метки: tag у расчёта, was у повтора.
-     asOf: 1 у доски — она показывает таблицу, какой та была ещё на шаг раньше. */
+     asOf: 1 у доски — она показывает таблицу, какой та была ещё на шаг раньше.
+     note у доски или у всей задачи — что сказать о числах, которые не вычисляли: их дали в условии. */
   T.trace = (B, id) => {
     const past = new Map(), flow = FLOW[id] || '';
     const find = (pos, lim) => { const q = (past.get(pos) || []).filter(x => x.at <= lim); return q.length ? q[q.length - 1].src : null; };
@@ -110,12 +120,21 @@
         }
         const from = c.was || (c.src ? [fam, ...c.src].join(':') : pos), was = from && find(from, lim);
         if (was && eq(was.c.v, c.v)) c.past = was;
-        else if (B.note && !c.note && pos) c.note = B.note(...k.split(':').slice(1));
+        else if (!c.note && !c.before) { const say = b.note || (pos && B.note); if (say) c.note = say(...k.split(':').slice(1)); }
         if (c.src) now.push([pos, was]);
       }));
       now.forEach(([p, src]) => past.set(p, [...(past.get(p) || []), { at: i, src }]));
     });
     return B;
+  };
+  /* Упражнение на один кусок решения начинается с середины. Числам, посчитанным до него, оставляем их расчёт:
+     before — { c: клетка с расчётом, lesson: урок, где учат такому шагу }. Вызывать на всём решении, до отбора шагов.
+     lessons — { метка шага: урок } */
+  T.early = (steps, id, lessons) => {
+    T.trace({ steps }, id);
+    steps.forEach(s => s.boards.forEach(b => T.cellsOf(b).forEach(([, c]) => {
+      if (c.past) { c.before = { c: c.past.c, lesson: lessons[steps[c.past.i].tag] }; delete c.past; }
+    })));
   };
   T.asks = step => step.boards.flatMap(T.cellsOf).filter(([, c]) => c.ask);
   T.explained = step => step.boards.flatMap(T.cellsOf).filter(([, c]) => c.calc && !c.quiet);

@@ -92,7 +92,7 @@
     rule: `F = сумма: ${ma('тариф')} × ${mc('сколько везём')}`,
     boards: [board('t', p, X, {}), lines('k', [
       ...occ.map(([r, c, x], i) => [`${way(r, c)}: ${p.cost[r][c]} · ${x} = `, cell(prods[i], T.product(p.cost[r][c], x, `${ma('тариф')} × ${mc('груз')}`), [[`t:${r}:${c}:c`, 'a'], [`t:${r}:${c}:x`, 'c']])]),
-      [`${v('F')} = `, cell(F0, T.calc(F0, T.sumParts(prods), 'сложить все строчки выше', T.sumLines(prods)), prods.map((_, i) => [`k:${i}:0`, 'a']))],
+      [`${v('F')} = `, cell(F0, T.calc(F0, T.sumParts(prods), 'сложить все строчки выше', T.sumLines(prods)), prods.map((_, i) => [`k:${i}:0`, 'a']), { tag: 'F' })],
     ])],
     after: `${v('F')} = ${F0}. ${tail || ''}`,
   });
@@ -242,7 +242,7 @@
       steps.push(step({
         tag: 'newF', it, name: 'Новая стоимость',
         say: ['Пересчитывать всё заново не нужно. Каждая единица, проехавшая по циклу, меняет стоимость ровно на Δ.'],
-        boards: [board('n', p, Yb, { title: 'Новый план' }), lines('k', [[`было: ${v('F')} = `, auto(cost, null, [], { was: '#F', note: 'Это стоимость плана, с которого начали. Её считают по тарифам, как в задании 4.1.' })], [`${D(r0, c0)} = `, auto(dv, null, [], { was: `*:${r0}:${c0}:d` })], [`${TH} = `, auto(th, null, [], { was: '#th' })], [`стало: ${v('F')} = `, cell(nf, fc, [['k:0:0', 'a'], ['k:1:0', 'b'], ['k:2:0', 'c']], { tag: 'F' })]])],
+        boards: [board('n', p, Yb, { title: 'Новый план' }), lines('k', [[`было: ${v('F')} = `, auto(cost, null, [], { was: '#F' })], [`${D(r0, c0)} = `, auto(dv, null, [], { was: `*:${r0}:${c0}:d` })], [`${TH} = `, auto(th, null, [], { was: '#th' })], [`стало: ${v('F')} = `, cell(nf, fc, [['k:0:0', 'a'], ['k:1:0', 'b'], ['k:2:0', 'c']], { tag: 'F' })]])],
         after: 'План изменился. Проверяем его заново: потенциалы, оценки.',
       }));
       X = Yb; cost = nf; it++;
@@ -251,7 +251,7 @@
       tag: 'answer', it, name: 'Ответ', go: { type: 'read' },
       say: [`Наименьшая стоимость ${v('F')}<sub>min</sub> = ${cost}. Ниже — план перевозок: в каждой клетке сколько везём, в пустых ноль.`,
         ...(alt ? ['Среди оценок есть ноль. Значит, существует ещё один план с такой же стоимостью. Засчитывается любой из них.'] : [])],
-      boards: [board('t', p, X, {}), T.matrix('x', X.map(row => row.map(q => q || 0)), { title: 'Ответ в виде матрицы', cell: (r, c) => ({ was: `*:${r}:${c}:x`, note: X[r][c] ? 'Этот груз стоял здесь ещё в плане, с которого начали.' : 'Сюда ничего не везём, поэтому 0.' }) })],
+      boards: [board('t', p, X, {}), T.matrix('x', X.map(row => row.map(q => q || 0)), { title: 'Ответ в виде матрицы', cell: (r, c) => (X[r][c] === null ? { note: 'Сюда ничего не везём, поэтому 0.' } : { was: `*:${r}:${c}:x` }) })],
       after: `${v('F')}<sub>min</sub> = ${cost}. Это ответ на задание 4.2.`,
     }));
     return { X, F: cost, steps, it, tieTheta, tieDelta, alt, maxLen };
@@ -298,6 +298,9 @@
       wrong, accept: get => !wrong(get), note: 'Клетки, куда ничего не везём, можно оставить пустыми.',
     };
   };
+  /* В каком уроке учат каждому шагу: на него ссылаются числа, посчитанные до упражнения */
+  const LESSONS = { put: 'tr-2', cost: 'tr-2', pot: 'tr-3', delta: 'tr-4', theta: 'tr-5', shift: 'tr-5', newF: 'tr-5' };
+  const improveFrom = (p, a) => { const b = improve(p, a.X, a.F); T.early([...a.steps, ...b.steps], 'tr2', LESSONS); return b; };
   task('tr1', {
     name: 'Задание 4.1: метод минимальной стоимости', levels: LV3, need: 1, exam: 1, make: makeT,
     build(p) {
@@ -310,23 +313,22 @@
   task('tr2', {
     name: 'Задание 4.2: метод потенциалов', levels: LV3, need: 1, exam: 1, make: makeT,
     build(p) {
-      const a = minCost(p), b = improve(p, a.X, a.F);
+      const a = minCost(p), b = improveFrom(p, a);
       return { ...askT(p, 'План методом минимальной стоимости уже составлен. Улучши его методом потенциалов до оптимального.'),
         given: [given(p), board('g2', p, a.X, { title: `План из задания 4.1, F = ${a.F}` })], givenSolo: [given(p)], askSolo: '<p>Найди план с наименьшей стоимостью.</p>',
-        note: (r, c, x) => (x === 'x' ? 'Этот груз стоял здесь ещё в плане из задания 4.1.' : ''),
         steps: b.steps, final: finalT(p, b.X, b.F, (Y, real) => (eq(real, b.F) ? null : `План допустимый, но не самый дешёвый: ${num(real)}. Бывает меньше. Посчитай оценки ещё раз и найди минус.`)) };
     },
   });
   const part = (id, name, need, text, tags, o = {}) => task(id, {
     name, levels: LV2, need, make: (r, lvl) => makeT(r, lvl ? 1 : 0),
     build(p) {
-      const a = minCost(p), b = improve(p, a.X, a.F), s = b.steps.filter(q => q.it === 0 && tags.includes(q.tag));
+      const s = improveFrom(p, minCost(p)).steps.filter(q => q.it === 0 && tags.includes(q.tag));
       return { ask: `<p>${text}</p>`, steps: s, ...o };
     },
   });
-  part('pot', 'Потенциалы', 2, 'Найди потенциалы для этого плана.', ['pot']);
-  part('delta', 'Оценки', 2, 'Потенциалы известны. Посчитай оценки пустых клеток.', ['delta', 'opt']);
-  part('cycle', 'Цикл и сдвиг', 2, 'Построй цикл и перевези груз.', ['cycle', 'theta', 'shift', 'newF']);
+  part('pot', 'Потенциалы', 2, 'План перевозок уже составили, как в задании 4.1. Найди для него потенциалы.', ['pot']);
+  part('delta', 'Оценки', 2, 'План и потенциалы уже нашли. Посчитай оценки пустых клеток.', ['delta', 'opt']);
+  part('cycle', 'Цикл и сдвиг', 2, 'План, потенциалы и оценки уже нашли. Построй цикл и перевези груз.', ['cycle', 'theta', 'shift', 'newF']);
 
   task('trread', {
     name: 'Читаем таблицу', levels: null, need: 2,
@@ -344,9 +346,9 @@
           go: { type: 'pick', board: 't', targets: [[r, c]], q: `Нажми на клетку ${way(r, c)}.`, bad: (i, j) => (i === c && j === r ? 'Склад и магазин перепутаны. Склад — это строка.' : `Это маршрут ${way(i, j)}.`),
             hint: `Строка ${A(r)}, столбец ${B(c)}.`, tell: `Тариф ${p.cost[r][c]}: столько стоит перевезти одну единицу груза ${way(r, c)}.` } })),
         step({ name: 'Хватает ли груза', say: ['Складываем всё, что есть на складах, и всё, что нужно магазинам.'], boards: [board('t', p, empty), lines('k', [
-          ['на складах всего: ', cell(S, T.calc(S, T.sumParts(p.s), 'сложить числа слева'), p.s.map((_, i) => [`t:s:${i}`, 'a']))],
-          ['магазинам нужно: ', cell(N, T.calc(N, T.sumParts(p.d), 'сложить числа сверху'), p.d.map((_, i) => [`t:d:${i}`, 'c']))]])] }),
-        step({ name: 'Закрытая или открытая', say: ['Если суммы равны, задача закрытая и её можно сразу решать. Если нет — открытая, сначала нужно добавить выдуманный склад или магазин.'], boards: [lines('k', [[`на складах ${S}, магазинам нужно ${N}`]])],
+          ['на складах всего: ', cell(S, T.calc(S, T.sumParts(p.s), 'сложить числа слева'), p.s.map((_, i) => [`t:s:${i}`, 'a']), { tag: 'S' })],
+          ['магазинам нужно: ', cell(N, T.calc(N, T.sumParts(p.d), 'сложить числа сверху'), p.d.map((_, i) => [`t:d:${i}`, 'c']), { tag: 'N' })]])] }),
+        step({ name: 'Закрытая или открытая', say: ['Если суммы равны, задача закрытая и её можно сразу решать. Если нет — открытая, сначала нужно добавить выдуманный склад или магазин.'], boards: [lines('k', [['на складах ', auto(S, null, [], { was: '#S' }), ', магазинам нужно ', auto(N, null, [], { was: '#N' })]])],
           go: { type: 'choice', q: 'Какая это задача?', options: [{ t: 'Закрытая', ok: same }, { t: 'Открытая', ok: !same }],
             tell: same ? `${S} = ${N}, задача закрытая. Можно решать.` : `${S} ≠ ${N}. Лишние ${S - N} добавили бы как выдуманный магазин с тарифами 0.` } }),
       ] };

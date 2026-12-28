@@ -121,7 +121,7 @@
           ${l.tasks.length > 1 ? `<div class="tabs" role="group" aria-label="Какая задача">${l.tasks.map((x, i) => `<button type="button" data-tab="${i}">${T.tasks[x.task].name}<small></small></button>`).join('')}</div>` : ''}
           <p class="goal" data-goal></p><div class="pl" data-pl></div></section>` : l.kind === 'quiz' ? '<section class="train"><div class="pl qz" data-quiz></div></section>' : ''}
         <nav class="end">${nextLink()}<a class="b3" href="#start">Все уроки</a></nav></div>`;
-    page.querySelectorAll('[data-figure]').forEach(f => T.figures[f.dataset.figure](f, { p: T.variant6.lp, slider: true }));
+    page.querySelectorAll('[data-figure]').forEach(f => T.figures[f.dataset.figure](f, { p: T.variant6.lp, slider: true, pt: [1, 2], move: true }));
     T.drawPaths(page);
     T.theory.bindAnswer(page);
     if (l.kind === 'answer') page.querySelector('.end .b1').addEventListener('click', () => { P.solved[l.id] = 1; });
@@ -139,7 +139,7 @@
       if (live) live.stop();
       host.replaceWith(box); // новый узел — чтобы не копились обработчики
       W.tab = [l.id, i];
-      live = T.trainer(box, { task: x.task, fixed: x.fixed, demo: x.demo, lvl: x.lvl, state: W[key], save: s => { W[key] = s; save(); },
+      live = T.trainer(box, { task: x.task, fixed: x.fixed, demo: x.demo, from: x.from, lvl: x.lvl, state: W[key], save: s => { W[key] = s; save(); },
         onSolve(info) {
           if (info.fixed) return { text: `Это были числа из ${x.demo ? 'объяснения' : 'твоего варианта'}. Теперь реши такую же с новыми числами, она пойдёт в зачёт.` };
           if (!info.clean) return {};

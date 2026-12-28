@@ -1,14 +1,14 @@
 /* Проверка всех задач тренажёра: node tests/run.js [сколько задач на уровень] [какие задачи через запятую]
    1) каждое показанное равенство верно; 2) ответы сверяются независимым способом;
    3) подсветка ссылается на существующие клетки; 4) верный ответ принимается, испорченный — нет;
-   5) в задачах с экзамена у каждого числа в таблицах есть происхождение: расчёт, шаг, где оно посчитано, или условие. */
+   5) у каждого числа есть происхождение: расчёт, шаг, где оно посчитано, расчёт до упражнения или условие;
+   6) верны все равенства в текстах уроков, теории и шпаргалки. */
 'use strict';
 globalThis.window = globalThis;
 const path = require('path');
-for (const f of ['core', 'spec', 'tasks-base', 'tasks-matrix', 'tasks-lp', 'tasks-transport']) require(path.join(__dirname, '../js', f + '.js'));
+for (const f of ['core', 'spec', 'tasks-base', 'tasks-matrix', 'tasks-lp', 'tasks-transport', 'boards', 'figures', 'lessons', 'theory', 'notes']) require(path.join(__dirname, '../js', f + '.js'));
 const { F, eq, add, mul, sub, div, cmp, plain, txt } = T;
 const N = +process.argv[2] || 300, only = (process.argv[3] || '').split(',').filter(Boolean);
-const EXAM = new Set(['gauss', 'jordan', 'invgj', 'lp1', 'lp2', 'tr1', 'tr2']);
 let checks = 0;
 const errors = [];
 const fail = (where, msg) => { if (errors.length < 25) errors.push(`${where}: ${msg}`); else throw new Error('Слишком много ошибок:\n' + errors.join('\n')); };
@@ -77,14 +77,17 @@ function checkBuild(id, lvl, seed, b) {
       if (bd.cells && s.go.bad) bd.cells.forEach((row, r) => row.forEach((_, c) => text(w, s.go.bad(r, c))));
       if (bd.kind === 'simplex') bd.rows.forEach(r => [...r.cells.keys(), 'b'].forEach(c => text(w, s.go.bad(r.key, c))));
     }
+    const signs = new Set(s.boards.filter(q => q.signs).flatMap(T.cellsOf).map(([k]) => k)); // плюсы и минусы шахматной доски — не числа
     s.boards.flatMap(T.cellsOf).forEach(([k, c]) => {
       if (c.ask && !c.calc) fail(w, `${k}: нет объяснения`);
       if (c.past) {
         const from = b.steps[c.past.i].boards.flatMap(T.cellsOf).find(([key]) => key === c.past.k);
         if (c.past.i >= i || !from || !from[1].calc || !eq(from[1].v, c.v)) fail(w, `${k}: неверно указан шаг, где посчитано ${txt(c.v)}`);
       }
+      if (c.before && (!c.before.c.calc || !eq(c.before.c.v, c.v))) fail(w, `${k}: неверный прежний расчёт числа ${txt(c.v)}`);
+      if (c.before && !T.lessonById[c.before.lesson]) fail(w, `${k}: не указан урок, где учат считать ${txt(c.v)}`);
       text(w + ' ' + k, c.note);
-      if (!c.calc && !c.past && !c.note && !c.hide && EXAM.has(id)) fail(w, `${k}: у числа ${txt(c.v)} нет происхождения`);
+      if (!c.calc && !c.past && !c.before && !c.note && !c.hide && !signs.has(k)) fail(w, `${k}: у числа ${txt(c.v)} нет происхождения`);
       if (!c.calc) return;
       const q = c.calc;
       if (!eq(q.v, c.v)) fail(w, `${k}: в клетке ${txt(c.v)}, а в объяснении ${txt(q.v)}`);
@@ -171,6 +174,15 @@ want('lp1', V.lp, '0 4/5 28/5 0');
 want('lp2', V.lp, '0 8/3 16/3');
 want('tr1', V.tr, '0 2 1 2 0 1 0 0 4 51');
 want('tr2', V.tr, '1 2 0 1 0 2 0 0 4 50');
+
+/* Тексты уроков, теории и шпаргалки: равенства и вложенность тегов */
+if (!only.length || only.includes('texts')) {
+  const was = checks, blocks = html => (html.match(/<(p|li|dd)\b[^>]*>.*?<\/\1>/gs) || []).map(q => q.replace(/<sup[^>]*>.*?<\/sup>/g, '§')) // степени и «−1» у обратной — не числа
+    .filter(q => !/Так не бывает/.test(q)); // «0 = 5» показано нарочно
+  for (const l of T.lessons) text(`урок ${l.id}`, blocks(l.body()));
+  text('шпаргалка', blocks(T.notes()));
+  console.log(`тексты: уроков ${T.lessons.length}, равенств ${checks - was}`);
+}
 
 if (errors.length) { console.error('\nОШИБКИ:\n' + errors.join('\n')); process.exit(1); }
 console.log(`\nВсё верно. Проверено равенств: ${checks}.`);

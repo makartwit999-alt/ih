@@ -86,7 +86,6 @@
     draw();
   };
 
-  /* Рисунок задачи ЛП. o: { p, path, slider } */
   const REL = { le: '≤', ge: '≥' };
   const hull = (p, box) => { // разрешённая область: отсекаем полуплоскости
     let poly = [[0, 0], [box, 0], [box, box], [0, box]];
@@ -101,35 +100,46 @@
     }
     return poly.filter((q, i) => { const w = poly[(i + 1) % poly.length]; return Math.hypot(q[0] - w[0], q[1] - w[1]) > 1e-6; });
   };
-  fig.lp = (el, o) => {
-    const p = o.p, cuts = p.cons.flatMap(c => [c.b / c.a[0], c.b / c.a[1]]), lim = Math.max(...p.cons.map(c => c.b / c.a[0])) * 1.18, limY = Math.max(...p.cons.map(c => c.b / c.a[1])) * 1.25;
-    const poly = hull(p, Math.max(...cuts) * 3), zAt = q => p.c[0] * q[0] + p.c[1] * q[1], best = Math.max(...poly.map(zAt)), path = (o.path || []).map(q => q.map(T.val));
-    let z = o.slider ? 2 : best;
-    el.innerHTML = `${o.slider ? `<div class="ctl">${range('lp-z', `${v('z')} = <b data-z></b>`, 0, Math.ceil(best * 1.25 * 10) / 10, 0.1, z)}</div>` : ''}<svg role="img" aria-label="Область разрешённых точек и линия цели"></svg><p class="out" role="status"></p>`;
-    const svg = el.querySelector('svg'), sub = s => s.replace(/x1/g, 'x₁').replace(/x2/g, 'x₂');
-    const lin = c => sub(`${c[0] === 1 ? '' : c[0]}x1 + ${c[1] === 1 ? '' : c[1]}x2`);
-    const draw = () => {
+  /* Общая основа рисунков ЛП: оси, закрашенные разрешённые точки, границы с подписями. far — сколько места нужно по осям */
+  const plane = (p, far = [0, 0]) => {
+    const [lim, limY] = [1.18, 1.25].map((k, j) => Math.max(Math.max(...p.cons.map(c => c.b / c.a[j])) * k, far[j]));
+    const poly = hull(p, Math.max(...p.cons.flatMap(c => [c.b / c.a[0], c.b / c.a[1]])) * 3), sub = s => s.replace(/x1/g, 'x₁').replace(/x2/g, 'x₂');
+    const lin = c => sub(`${c[0] === 1 ? '' : c[0]}x1 + ${c[1] === 1 ? '' : c[1]}x2`), st = a => (a > 12 ? 5 : a > 6 ? 2 : 1);
+    return { poly, lim, limY, draw(svg, over) {
       const W = svg.clientWidth || 320, H = Math.max(230, Math.min(360, W * 0.62)), l = 34, b = 34, sx = (W - l - 18) / lim, sy = (H - b - 16) / limY;
       const x = a => l + a * sx, y = a => H - b - a * sy, P = q => `${x(q[0]).toFixed(1)},${y(q[1]).toFixed(1)}`;
-      let s = `<polygon points="${poly.map(P).join(' ')}" class="area"/>`;
-      const st = a => (a > 12 ? 5 : a > 6 ? 2 : 1);
+      let s = `<polygon points="${poly.map(P).join(' ')}" class="area"/>`, names = '';
       for (let i = 0; i <= lim; i += st(lim)) s += `<line x1="${x(i)}" x2="${x(i)}" y1="${y(0)}" y2="${y(0) + 5}" class="ax"/><text x="${x(i)}" y="${y(0) + 21}" text-anchor="middle">${i}</text>`;
       for (let i = st(limY); i <= limY; i += st(limY)) s += `<line x1="${x(0) - 5}" x2="${x(0)}" y1="${y(i)}" y2="${y(i)}" class="ax"/><text x="${x(0) - 9}" y="${y(i) + 5}" text-anchor="end">${i}</text>`;
       s += `<path d="M${x(0)} 6V${y(0)}H${W - 6}" class="ax"/><text x="${W - 8}" y="${y(0) - 8}" text-anchor="end" class="it">x₁</text><text x="${x(0) + 8}" y="16" class="it">x₂</text>`;
-      const names = [];
       p.cons.forEach(c => {
         const A = [0, c.b / c.a[1]], B = [c.b / c.a[0], 0], t = 0.62, m = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
         s += `<line x1="${x(A[0])}" y1="${y(A[1])}" x2="${x(B[0])}" y2="${y(B[1])}" class="con"/>`;
-        names.push(`<text x="${x(m[0]) + 8}" y="${y(m[1]) - 7}" class="lb">${lin(c.a)} ${REL[c.op]} ${c.b}</text>`);
+        names += `<text x="${x(m[0]) + 8}" y="${y(m[1]) - 7}" class="lb">${lin(c.a)} ${REL[c.op]} ${c.b}</text>`;
       });
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.innerHTML = s + over(x, y, W) + names;
+    } };
+  };
+
+  /* Рисунок задачи ЛП. o: { p, path, slider } */
+  fig.lp = (el, o) => {
+    const p = o.p, { poly, lim, limY, draw: base } = plane(p), zAt = q => p.c[0] * q[0] + p.c[1] * q[1], best = Math.max(...poly.map(zAt)), path = (o.path || []).map(q => q.map(T.val));
+    let z = o.slider ? 2 : best;
+    el.innerHTML = `${o.slider ? `<div class="ctl">${range('lp-z', `${v('z')} = <b data-z></b>`, 0, Math.ceil(best * 1.25 * 10) / 10, 0.1, z)}</div>` : ''}<svg role="img" aria-label="Область разрешённых точек и линия цели"></svg><p class="out" role="status"></p>`;
+    const svg = el.querySelector('svg');
+    const over = (x, y) => {
       const zx = z / p.c[0], zy = z / p.c[1];
+      let s = '';
       if (z > 0) {
         const A = zy > limY ? [(z - p.c[1] * limY) / p.c[0], limY] : [0, zy], B = zx > lim ? [lim, (z - p.c[0] * lim) / p.c[1]] : [zx, 0];
         s += `<line x1="${x(A[0])}" y1="${y(A[1])}" x2="${x(B[0])}" y2="${y(B[1])}" class="goal"/>`;
       }
       path.forEach((q, i) => { if (i) { const a = path[i - 1]; s += `<line x1="${x(a[0])}" y1="${y(a[1])}" x2="${x(q[0])}" y2="${y(q[1])}" class="walk"/>`; } });
       path.forEach((q, i) => { s += `<circle cx="${x(q[0])}" cy="${y(q[1])}" r="${i === path.length - 1 ? 7 : 5}" class="${i === path.length - 1 ? 'to' : 'from'}"/>`; });
-      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.innerHTML = s + names.join('');
+      return s;
+    };
+    const draw = () => {
+      base(svg, over);
       const out = el.querySelector('.out');
       if (o.slider) {
         el.querySelector('[data-z]').textContent = dec(z);
@@ -143,6 +153,27 @@
       }
     };
     if (o.slider) el.querySelector('#lp-z').addEventListener('input', e => { z = +e.target.value; draw(); });
+    live(svg, draw);
+  };
+
+  /* Точка — это два числа: сколько вправо и сколько вверх. o: { p, pt, move }, move — числа выбирает ученик (задача про пекарню) */
+  fig.point = (el, o) => {
+    const p = o.p, pt = o.pt.slice(), most = o.move ? [5, 4] : pt, { draw: base } = plane(p, most.map(x => x + 0.6)), box = n => T.plural(n, 'ящик', 'ящика', 'ящиков');
+    el.innerHTML = `${o.move ? `<div class="ctl">${stepper('pt-0', `Печенье ${X(1)}`, pt[0])}${stepper('pt-1', `Вафли ${X(2)}`, pt[1])}</div>` : ''}<svg role="img" aria-label="Выбранная точка и область разрешённых точек"></svg><div class="out" role="status"></div>`;
+    const svg = el.querySelector('svg'), out = el.querySelector('.out');
+    const draw = () => {
+      const [a, b] = pt, left = p.cons.map(c => c.a[0] * a + c.a[1] * b), fine = p.cons.map((c, i) => (c.op === 'le' ? left[i] <= c.b : left[i] >= c.b)), ok = fine.every(Boolean);
+      const put = c => `${T.ma(c[0])} · ${T.mc(a)} + ${T.ma(c[1])} · ${T.mc(b)}`;
+      base(svg, (x, y, W) => `<path d="M${x(a)} ${y(0)}V${y(b)}H${x(0)}" class="guide"/><circle cx="${x(a)}" cy="${y(b)}" r="8" class="${ok ? 'yes' : 'to'}"/><text x="${x(a) + (x(a) > W - 90 ? -14 : 14)}" y="${y(b) + (b ? 6 : -12)}" text-anchor="${x(a) > W - 90 ? 'end' : 'start'}" class="lb big">(${a}; ${b})</text>`);
+      out.innerHTML = (o.move ? [
+        `<b>Точка (${a}; ${b})</b> — это ${a} ${box(a)} печенья и ${b} ${box(b)} вафель.`,
+        `Мука: ${put(p.cons[0].a)} = ${left[0]} кг, а есть ${p.cons[0].b}. ${fine[0] ? 'Хватает.' : '<b>Не хватает.</b>'}`,
+        `Договор: ${put(p.cons[1].a)} = ${left[1]}, а нужно не меньше ${p.cons[1].b}. ${fine[1] ? 'Выполнен.' : '<b>Не выполнен.</b>'}`,
+        ok ? `<b>Точка разрешена.</b> Прибыль ${v('z')} = ${put(p.c)} = ${p.c[0] * a + p.c[1] * b}.` : '<b>Точка запрещена.</b> Прибыль считать незачем: такой план не выполнить.',
+      ] : [`Точка (${a}; ${b}): от угла ${a} вправо и ${b} вверх. ${!ok ? 'Она за пределами закрашенной фигуры, значит, запрещена.'
+        : !a || !b || left.some((s, i) => s === p.cons[i].b) ? 'Она на самом краю закрашенной фигуры. Край тоже разрешён.' : 'Она внутри закрашенной фигуры, значит, разрешена.'}`]).map(t => `<p>${T.tidy(t)}</p>`).join('');
+    };
+    if (o.move) pt.forEach((_, j) => bindStep(el, `pt-${j}`, () => pt[j], n => { pt[j] = Math.max(0, Math.min(most[j], n)); el.querySelector(`#pt-${j}`).textContent = pt[j]; draw(); }));
     live(svg, draw);
   };
 

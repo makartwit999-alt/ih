@@ -109,10 +109,10 @@
 
     /* ---------- Рисуем ---------- */
     const ctx = () => ({
-      uid: id, touch: touch(), doing: S.mode === 'solo' ? !S.done : S.mode === 'do' && !S.solved, open: S.mode === 'watch' || S.solved, ok: new Set(S.ok), bad: new Set(S.bad), vals: S.vals,
+      uid: id, touch: touch(), doing: S.mode === 'solo' ? !S.done : S.mode === 'do' && !S.solved, open: answered(), ok: new Set(S.ok), bad: new Set(S.bad), vals: S.vals,
       pick: S.mode === 'do' && step.go.type === 'pick' ? step.go : null, picked: new Set(S.picked), done: S.solved,
     });
-    const answered = () => S.mode === 'watch' || S.solved;
+    const answered = () => S.mode === 'watch' || S.solved || (S.mode === 'do' && step.go.type === 'read');
 
     function draw() {
       const at = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : null;
@@ -124,7 +124,7 @@
             <button type="button" class="b2" data-act="new">Новые числа</button>${cfg.fixed && !S.fixed ? `<button type="button" class="b3" data-act="mine">${cfg.demo ? 'Числа из урока' : 'Мой вариант'}</button>` : ''}</div>
         </div>`;
       el.innerHTML = `${bar}
-        <div class="pl-task">${S.fixed && !cfg.plain ? `<p class="note">${cfg.demo ? 'Числа из объяснения выше' : 'Числа из твоего варианта'}</p>` : ''}${tidy(S.mode === 'solo' && B.askSolo ? B.askSolo : B.ask)}${given ? `<div class="boards">${T.show(given)}</div>` : ''}</div>
+        <div class="pl-task">${S.fixed && !cfg.plain ? `<p class="note">${cfg.from || (cfg.demo ? 'Числа из объяснения выше' : 'Числа из твоего варианта')}</p>` : ''}${tidy(S.mode === 'solo' && B.askSolo ? B.askSolo : B.ask)}${given ? `<div class="boards">${T.show(given)}</div>` : ''}</div>
         ${S.mode === 'solo' ? solo() : steps()}`;
       after();
       if (at) { const n = document.getElementById(at); if (n) n.focus({ preventScroll: true }); }
@@ -138,7 +138,8 @@
       const list = T.explained(step).sort((a, b) => (a[1].ord ?? 0) - (b[1].ord ?? 0));
       const rail = n > 1 ? `<ol class="rail" aria-label="Шаги">${B.steps.map((s, i) => `<li><button type="button" data-go="${i}" ${S.mode === 'do' && i > S.far ? 'disabled' : ''} class="${i === S.i ? 'cur' : ''}${i < (S.mode === 'watch' ? S.i : S.far) || (i === S.i && S.mode === 'do' && S.solved) ? ' past' : ''}" aria-label="Шаг ${i + 1}: ${T.esc(plain(s.name))}"${i === S.i ? ' aria-current="step"' : ''}></button></li>`).join('')}</ol>` : '';
       const side = open && list.length;
-      const old = open && !side && boards.some(b => T.cellsOf(b).some(([, c]) => c.past || c.note)); // считать нечего, но прежние числа можно нажать
+      /* Числа, которые на этом шаге не считают, тоже можно нажать */
+      const old = !(open && side) && !(cx.pick && !S.solved) && boards.some(b => T.cellsOf(b).some(([, c]) => !c.ask && (c.calc || c.past || c.before || c.note)));
       return `
         <div class="pl-top">${n > 1 ? `<p class="cnt">Шаг ${S.i + 1} из ${n}</p>` : ''}${rail}</div>
         <div class="pl-cols${S.mode === 'watch' && side ? ' two' : ''}">
@@ -149,7 +150,7 @@
             <div class="paper o2"><div class="boards${cx.pick && !S.solved ? ' picking' : ''}">${boards.map(b => T.renderBoard(b, cx)).join('')}</div></div>
             ${step.figure && open ? '<div class="fig o3" data-fig></div>' : ''}
             <div class="o4">${quiz()}<div class="msg" role="status">${told()}</div></div>
-            ${old ? '<p class="tip o4">Нажми на любое число в таблице — увидишь, откуда оно взялось.</p>' : ''}
+            ${old ? `<p class="tip o4">${open ? 'Нажми на любое число в таблице — увидишь, откуда оно взялось.' : 'Непонятно, откуда взялось какое-то число? Нажми на него.'}</p>` : ''}
             <div class="o6">${open && step.after ? `<p class="after">${tidy(step.after)}</p>` : ''}${buttons(last)}</div>
           </div>
           <div class="pl-side"><div class="why o5" data-why aria-live="polite"></div>${side ? calcList(list) : ''}</div>
@@ -224,7 +225,12 @@
         const list = T.explained(step).sort((a, b) => (a[1].ord ?? 0) - (b[1].ord ?? 0));
         if (!S.sel || !all.has(S.sel)) S.sel = S.mode === 'watch' && list.length ? list[0][0] : null;
         select(S.sel);
-      } else if (S.sel) (all.get(S.sel).calc ? light : select)(S.sel);
+      } else if (all.has(S.sel)) (all.get(S.sel).ask && !S.ok.includes(S.sel) ? light : select)(S.sel); // расчёт числа, которое ещё не найдено, не показываем
+    }
+    /* Число посчитали ещё до упражнения: говорим, в каком уроке этому учат */
+    function taught(id) {
+      const l = T.lessonById && T.lessonById[id];
+      return `<p>Посчитано раньше, ещё до этого упражнения.${l ? ` Этому учит урок <a href="#${l.id}">${T.tx(l.title)}</a>.` : ''}</p>`;
     }
     function light(key) {
       el.querySelectorAll('.sa,.sb,.sc,.sel,.cut').forEach(n => n.classList.remove('sa', 'sb', 'sc', 'sel', 'cut'));
@@ -240,14 +246,14 @@
       return c;
     }
     function select(key) {
-      const box = el.querySelector('[data-why]'), c = light(key), was = c && !c.calc && c.past;
+      const box = el.querySelector('[data-why]'), c = light(key), was = c && !c.calc && c.past, ago = c && !c.calc && !was && c.before;
       el.querySelectorAll('.cx').forEach(b => b.classList.toggle('on', b.dataset.cell === key));
-      if (!c || !(c.calc || was || c.note)) { box.innerHTML = ''; return; }
+      if (!c || !(c.calc || was || ago || c.note)) { box.innerHTML = ''; return; }
       S.sel = key;
       const [row, col] = placeOf(step, key), at = [row, col].filter(Boolean).join(', ');
       box.innerHTML = `<p class="wh">Откуда взялось <b>${num(c.v)}</b>${at ? ` <small>${at}</small>` : ''}</p>
         ${c.calc ? `<p class="eq">${path(c.calc)}</p>${how(c.calc.more)}` : was ? `<p class="eq">${path(was.c.calc)}</p>
-          <p>Посчитано раньше, на шаге ${was.i + 1}. <button type="button" class="b3" data-go="${was.i}" data-see="${was.k}">Открыть шаг ${was.i + 1}</button></p>` : `<p>${tidy(c.note)}</p>`}`;
+          <p>Посчитано раньше, на шаге ${was.i + 1}. <button type="button" class="b3" data-go="${was.i}" data-see="${was.k}">Открыть шаг ${was.i + 1}</button></p>` : ago ? `<p class="eq">${path(ago.c.calc)}</p>${how(ago.c.calc.more)}${taught(ago.lesson)}` : `<p>${tidy(c.note)}</p>`}`;
     }
 
     /* ---------- Проверка ---------- */

@@ -49,16 +49,23 @@ const lib = () => {
     if (s ? b.left < a.left + 1 || b.right > a.right - 1 || b.top < a.top || b.bottom > a.bottom : i.scrollWidth > i.clientWidth + 1) fail(`${where}: в поле не помещается «${i.value}» (${s ? `${Math.round(b.width)}×${Math.round(b.height)} в ${Math.round(a.width)}×${Math.round(a.height)}` : `${i.scrollWidth} > ${i.clientWidth}`})`);
   });
   const junk = where => { const m = document.body.innerText.match(/undefined|NaN|\[object|\$|@|null/); if (m) fail(`${where}: в тексте «${m[0]}»`); };
+  /* Любое число на листе можно нажать, и оно скажет, откуда взялось. all — и те, что считают на этом шаге */
+  const taps = (where, step, all) => {
+    const signs = new Set(step.boards.filter(b => b.signs).flatMap(T.cellsOf).map(q => q[0])); // плюсы и минусы шахматной доски — не числа
+    const list = step.boards.filter(b => all || !b.reveal).flatMap(T.cellsOf).filter(([k, c]) => !c.hide && !signs.has(k) && (all || !c.ask));
+    list.forEach(([k]) => { if (!$(`.paper button[data-cell="${k}"]`)) fail(`${where}: на число ${k} нельзя нажать`); });
+    return list.map(q => q[0]);
+  };
   const state = (l, i) => saved().W[`${l.id}/${i}`];
   const built = (l, i) => { const x = l.tasks[i], S = state(l, i), t = T.tasks[x.task]; return [S, t.build(S.fixed && x.fixed ? x.fixed : t.make(T.rng(S.seed), S.lvl))]; };
   const put = (inp, v) => { inp.focus(); inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); clip('Пишем ответ'); inp.blur(); clip('Ответ записан'); };
   const txt = v => (v.d === 1 ? String(v.n) : `${v.n}/${v.d}`).replace('-', '−');
-  return { $, $$, T, bad, fail, tick, saved, to, wide, tiny, spill, clip, junk, state, built, put, txt };
+  return { $, $$, T, bad, fail, tick, saved, to, wide, tiny, spill, clip, junk, taps, state, built, put, txt };
 };
 
 /* Разбор: все уроки, все шаги, каждое число; ширина и подсветка */
 const watch = async () => {
-  const { $, $$, T, bad, fail, to, wide, tiny, spill, junk, built } = (window.L = window.L || (0, eval)('(' + window.LIB + ')')());
+  const { $, $$, T, bad, fail, to, wide, tiny, spill, junk, taps, built } = (window.L = window.L || (0, eval)('(' + window.LIB + ')')());
   let numbers = 0, steps = 0, clicks = 0, links = 0;
   for (const id of ['start', 'exam', 'notes']) { await to(id); wide(id); tiny(id); junk(id); }
   for (const l of T.lessons) {
@@ -71,7 +78,7 @@ const watch = async () => {
         for (let k = 0; k < n; k++) {
           if (k) $(`.rail [data-go="${k}"]`).click();
           const at = `${l.id}/${l.tasks[i].task} шаг ${k + 1}${round ? '' : ' (вариант 6)'}`, step = built(l, i)[1].steps[k];
-          steps++; wide(at); spill(at); junk(at); if (!round) tiny(at);
+          steps++; wide(at); spill(at); junk(at); taps(at, step, true); if (!round) tiny(at);
           const cells = new Map(step.boards.flatMap(T.cellsOf));
           for (const b of $$('.cx')) {
             b.click(); numbers++;
@@ -83,6 +90,7 @@ const watch = async () => {
           for (const b of $$('.paper button[data-cell]')) {
             b.click(); clicks++;
             if (!$('.why .wh') || $('.why').textContent.length < 25) fail(`${at}: у числа ${b.dataset.cell} нет объяснения`);
+            for (const a of $$('.why a')) if (!T.lessonById[a.hash.slice(1)]) fail(`${at}: у числа ${b.dataset.cell} ссылка в никуда`);
           }
           const link = $('.why [data-see]');
           if (link) {
@@ -101,14 +109,20 @@ const watch = async () => {
 
 /* Решаем всё по шагам: сначала ошибка и подсказка, потом чистое решение; то же без помощи */
 const solve = async () => {
-  const { $, $$, T, bad, fail, to, wide, spill, saved, built, put, txt } = (window.L = window.L || (0, eval)('(' + window.LIB + ')')());
-  let done = 0;
+  const { $, $$, T, bad, fail, to, wide, spill, saved, taps, built, put, txt } = (window.L = window.L || (0, eval)('(' + window.LIB + ')')());
+  let done = 0, early = 0;
   const one = (l, i, dirty) => {
     const key = l.tasks[i].key || l.tasks[i].task, at = `${l.id}/${l.tasks[i].task}`;
     for (let guard = 0; guard < 60; guard++) {
       const [S, B] = built(l, i), step = B.steps[S.i], g = step.go;
       if (S.done) return at;
-      if (dirty) spill(at);
+      if (dirty) {
+        spill(at);
+        if (g.type !== 'pick' && !S.solved) for (const k of taps(`${at} шаг ${S.i + 1} до ответа`, step, g.type === 'read')) { // в «выбери клетку» нажатие — это ответ
+          $(`.paper button[data-cell="${k}"]`).click(); early++;
+          if (!$('.why .wh') || $('.why').textContent.length < 25) fail(`${at} шаг ${S.i + 1} до ответа: у числа ${k} нет объяснения`);
+        }
+      }
       if (S.solved || g.type === 'read') { $('.pl [data-act="next"]').click(); continue; }
       if (g.type === 'fill') {
         const cells = T.asks(step);
@@ -169,12 +183,21 @@ const solve = async () => {
     }
     await to('start');
   }
-  return { bad, note: `решено ${done} задач, на листе ${$('.score').textContent}` };
+  return { bad, note: `решено ${done} задач, нажатий до ответа ${early}, на листе ${$('.score').textContent}` };
 };
 
-/* Теория, экзамен, сохранение */
+/* Рисунки, теория, экзамен, сохранение */
 const rest = async () => {
   const { $, $$, T, bad, fail, to, wide, clip, junk, saved, put, txt, tick } = (window.L = window.L || (0, eval)('(' + window.LIB + ')')());
+  /* Точку выбирают руками: числа, расчёт и вывод меняются вместе */
+  await to('lp-1');
+  const fig = $('[data-figure="point"]'), says = () => fig.querySelector('.out').textContent.replace(/\s+/g, ' ');
+  const step = (j, n) => { for (let i = 0; i < Math.abs(n); i++) fig.querySelector(`#pt-${j}`).parentElement.querySelector(`[data-d="${n > 0 ? 1 : -1}"]`).click(); };
+  const seen = (what, ...want) => want.forEach(w => { if (!says().includes(w)) fail(`Рисунок точки, ${what}: нет «${w}» в «${says()}»`); });
+  seen('в начале', 'Точка (1; 2)', '2 · 1 + 3 · 2 = 8', 'Точка разрешена.', '= 5');
+  step(1, 1); seen('вафель стало 3', 'Точка (1; 3)', '2 · 1 + 3 · 3 = 11', 'Не хватает.', 'Точка запрещена.');
+  step(1, -9); step(0, -9); seen('ноль', 'Точка (0; 0)', '3 · 0 + 5 · 0 = 0', 'Не выполнен.', 'Точка запрещена.');
+  step(0, 4); seen('край', 'Точка (4; 0)', '2 · 4 + 3 · 0 = 8', 'Точка разрешена.', '= 4');
   await to('inv-8');
   $('[data-hide]').click();
   if ($$('.wr.shut').length !== 10) fail(`Теория: спрятано блоков ${$$('.wr.shut').length}`);
