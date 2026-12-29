@@ -160,9 +160,10 @@
     const told = () => (S.msg ? `<div class="${S.msg[0]}">${tidy(S.msg[1])}</div>` : '');
     function quiz() {
       const g = step.go, open = answered();
+      const tell = open ? `<p class="tell">${tidy(g.tell)}</p>${T.nots(g).map(([q, a]) => `<p class="not"><b>${tidy(q)}</b> ${tidy(a)}</p>`).join('')}` : '';
       if (g.type === 'choice') return `<div class="quiz"><p class="ask">${tidy(g.q)}</p><div class="opts">${g.options.map((o, i) =>
-        `<button type="button" data-opt="${i}" class="${open ? (o.ok ? 'right' : 'off') : S.bad.includes('o' + i) ? 'wrong' : ''}" ${open || S.bad.includes('o' + i) ? 'disabled' : ''}>${tidy(o.t)}</button>`).join('')}</div>${open ? `<p class="tell">${tidy(g.tell)}</p>` : ''}</div>`;
-      if (g.type === 'pick') return `<div class="quiz">${!open && g.q ? `<p class="ask">${tidy(g.q)}</p>` : ''}${open ? `<p class="tell">${tidy(g.tell)}</p>` : ''}</div>`;
+        `<button type="button" data-opt="${i}" class="${open ? (o.ok ? 'right' : 'off') : S.bad.includes('o' + i) ? 'wrong' : ''}" ${open || S.bad.includes('o' + i) ? 'disabled' : ''}>${tidy(o.t)}</button>`).join('')}</div>${tell}</div>`;
+      if (g.type === 'pick') return `<div class="quiz">${!open && g.q ? `<p class="ask">${tidy(g.q)}</p>` : ''}${tell}</div>`;
       return '';
     }
 

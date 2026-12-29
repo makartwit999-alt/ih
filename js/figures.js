@@ -177,6 +177,43 @@
     live(svg, draw);
   };
 
+  /* Две полоски: что вышло слева и что стоит справа. Разница между ними и есть новая переменная.
+     o: { p, i, x } — одно условие и готовые числа; { p, move } — оба условия, числа выбирает ученик (задача про пекарню) */
+  fig.slack = (el, o) => {
+    const p = o.p, x = o.move ? [2, 1] : o.x, most = [4, 3], h = 30, left = (c, q) => c.a.reduce((s, a, j) => s + a * q[j], 0);
+    const rows = (o.move ? [0, 1] : [o.i]).map(i => {
+      const c = p.cons[i], le = c.op === 'le', n = x.length + i + 1;
+      return { c, le, name: X(n), flat: 'x' + '₀₁₂₃₄'[n], far: Math.max(c.b, left(c, o.move ? most : x)), who: !o.move ? ['слева', 'справа'] : le ? ['потратили', 'есть'] : ['отдали на', 'обещали'] };
+    });
+    el.innerHTML = `${o.move ? `<div class="ctl">${stepper('sl-0', `Печенье ${X(1)}`, x[0])}${stepper('sl-1', `Вафли ${X(2)}`, x[1])}</div>` : ''}${rows.map(() => '<div class="slk"><p></p><svg role="img"></svg><p></p></div>').join('')}${o.move ? '<p class="out" role="status"></p>' : ''}`;
+    const boxes = [...el.querySelectorAll('.slk')];
+    const draw = () => {
+      let fine = true;
+      rows.forEach(({ c, le, name, flat, far, who }, k) => {
+        const L = left(c, x), b = c.b, d = le ? b - L : L - b, lo = Math.min(L, b), hi = Math.max(L, b), [head, svg, foot] = boxes[k].children;
+        const W = svg.clientWidth || 320, u = (W - 80) / far, y2 = h + 8, yd = L < b ? 1 : y2;
+        const bar = (y, from, to, cls, ...names) => {
+          const w = (to - from) * u, t = names.find(s => s.length * 8.4 + 14 < w);
+          return (w ? `<rect x="${1 + from * u}" y="${y}" width="${w}" height="${h}" class="${cls}"/>` : '') + (t ? `<text x="${9 + from * u}" y="${y + 20}">${t}</text>` : '');
+        };
+        let s = bar(1, 0, L, 'br-a', `${who[0]} ${L}`, String(L)) + bar(y2, 0, b, 'br-r', `${who[1]} ${b}`, String(b)) + bar(yd, lo, hi, d > 0 ? 'br-b' : 'br-n');
+        if (u > 6) for (let n = 1; n < hi; n++) s += `<path d="M${1 + n * u} ${h + 1}v-5M${1 + n * u} ${y2 + h}v-5" class="br-t"/>`;
+        s += `<text x="${hi * u + 11}" y="${yd + 21}" class="big${d < 0 ? ' low' : ''}">${flat} = ${int(d)}</text>`;
+        svg.setAttribute('viewBox', `0 0 ${W} ${y2 + h + 2}`); svg.setAttribute('height', y2 + h + 2); svg.innerHTML = s;
+        svg.setAttribute('aria-label', `Слева ${L}, справа ${b}, ${flat} = ${int(d)}`);
+        if (d < 0) fine = false;
+        const put = c.a.map((a, j) => `${T.ma(a)} · ${T.mc(x[j])}`).join(' + ');
+        head.innerHTML = T.tidy(!o.move ? 'Сравним то, что вышло слева, и число справа:' : le ? `<b>Мука.</b> Потратили ${put} = ${L} кг, а есть ${b}.` : `<b>Договор.</b> Отдали на ${put} = ${L}, а обещали ${b}.`);
+        foot.innerHTML = T.tidy(!o.move ? (le ? `Верхняя полоска короче на ${d}. Поэтому ${d} прибавляем: ${L} + ${d} = ${b}.` : `Верхняя полоска длиннее на ${d}. Поэтому ${d} отнимаем: ${L} − ${d} = ${b}.`)
+          : `${L} ${le ? '+' : '−'} ${name} = ${b}, поэтому ${name} = ${int(d)}. ` + (le ? (d > 0 ? 'Столько муки осталось.' : d ? '<b>Минус: муки не хватило.</b>' : 'Муку потратили всю.')
+            : d > 0 ? 'Столько отдали сверх договора.' : d ? '<b>Минус: отдали меньше, чем обещали.</b>' : 'Отдали ровно столько, сколько обещали.'));
+      });
+      if (o.move) el.querySelector('.out').innerHTML = fine ? '<b>План разрешён:</b> обе новые переменные не меньше нуля.' : '<b>План запрещён:</b> новая переменная ушла в минус.';
+    };
+    if (o.move) x.forEach((_, j) => bindStep(el, `sl-${j}`, () => x[j], n => { x[j] = Math.max(0, Math.min(most[j], n)); el.querySelector(`#sl-${j}`).textContent = x[j]; draw(); }));
+    live(el, draw);
+  };
+
   /* Почему берём наименьшее отношение */
   fig.ceil = el => {
     let x = 0.4;

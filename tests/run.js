@@ -58,6 +58,16 @@ function text(where, ...list) {
   }
 }
 
+/* «≤» и «≥» → «=»: в примере условие выполнено, а верный знак — тот, при котором новая переменная больше нуля */
+function sign(w, s) {
+  const { p, i, x } = s.figure, c = p.cons[i], left = c.a[0] * x[0] + c.a[1] * x[1], ok = s.go.options.map(o => o.ok);
+  if (x.some(q => q < 0) || (c.op === 'le' ? left >= c.b : left <= c.b)) fail(w, `в примере (${x}) условие не выполнено с запасом: слева ${left}, справа ${c.b}`);
+  if (ok[0] !== c.b - left > 0 || ok[1] !== left - c.b > 0) fail(w, `неверный знак: слева ${left}, справа ${c.b}`);
+  const [why] = T.nots(s.go), minus = '−' + Math.abs(c.b - left);
+  if (T.nots(s.go).length !== 1 || !plain(why[1]).includes(`= ${minus}, ведь`)) fail(w, `не объяснено, почему не подходит другой знак: ${plain(why ? why[1] : '')}`);
+  checks++;
+}
+
 function checkBuild(id, lvl, seed, b) {
   const w0 = `${id}/${lvl}/${seed}`;
   text(w0, b.ask);
@@ -65,7 +75,9 @@ function checkBuild(id, lvl, seed, b) {
   T.trace(b, id);
   b.steps.forEach((s, i) => {
     const w = `${w0} шаг ${i + 1} «${plain(s.name)}»`, keys = new Set(s.boards.flatMap(T.keysOf)), asks = T.asks(s);
-    text(w, s.name, s.say, s.demo, s.rule, s.after, s.go.q, s.go.tell, s.go.hint, (s.go.options || []).flatMap(o => [o.t, o.no]));
+    text(w, s.name, s.say, s.demo, s.rule, s.after, s.go.q, s.go.tell, s.go.hint, (s.go.options || []).flatMap(o => [o.t, o.no]), T.nots(s.go).flat());
+    if (['choice', 'pick'].includes(s.go.type) && !s.go.tell) fail(w, 'не сказано, почему этот ответ верный');
+    if (s.tag === 'canon') sign(w, s);
     s.boards.forEach(bd => bd.kind === 'lines' && bd.rows.forEach(row => row.forEach(t => typeof t === 'string' && text(w, t))));
     if (s.go.type === 'fill' && !asks.length) fail(w, 'нечего заполнять');
     if (s.go.type !== 'fill' && asks.length) fail(w, 'клетки для ввода в шаге без ввода');

@@ -136,6 +136,9 @@
       if (c.past) { c.before = { c: c.past.c, lesson: lessons[steps[c.past.i].tag] }; delete c.past; }
     })));
   };
+  /* Почему остальные варианты не подходят: пары [вопрос, ответ].
+     У выбора это no (и, если вопрос звучит иначе, why) неверных вариантов, у «нажми на клетку» — готовый список not */
+  T.nots = g => (g.type === 'choice' ? g.options.filter(o => !o.ok && o.no).map(o => [o.why || `Почему не «${o.t}»?`, o.no]) : g.not || []);
   T.asks = step => step.boards.flatMap(T.cellsOf).filter(([, c]) => c.ask);
   T.explained = step => step.boards.flatMap(T.cellsOf).filter(([, c]) => c.calc && !c.quiet);
 })(window.T);

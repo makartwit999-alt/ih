@@ -91,20 +91,25 @@ window.T = window.T || {};
   const eqs = parts => parts.map((p, i) => `<span class="pt">${i ? '= ' : ''}${p}</span>`).join(' ');
 
   /* Чтобы «10 − 6 = 4» не рвалось на две строки: короткое равенство держим вместе,
-     длинное переносим только перед «=» или перед знаком действия. «2-й» тоже не рвём. */
+     длинное переносим только перед «=» или перед знаком действия. «2-й» тоже не рвём.
+     Минус и скобка перед дробью, точка и запятая после неё стоят с ней на одной строке. */
   const tidy = (() => {
-    const SP = '(?: |&nbsp;)', till = end => `(?:(?!${end}).)*${end}`, NAME = `<i class="v">${till('</i>')}(?:<sup>[^<]*</sup>)?`;
-    const ONE = `(?:<span class="fr"${till('</span></span>')}|${NAME}|\\d+(?:,\\d+)?(?!\\d)|det${SP}${NAME}|[IV]{1,3}(?![A-Za-z]))`;
-    const ATOM = `(?:<mark[^>]*>|[(−])*${ONE}+(?:\\)|</mark>)*`, RUN = new RegExp(`${ATOM}(?:${SP}[=+−·:×≠≤≥≈]${SP}${ATOM})+`, 'g');
+    const SP = '(?: |&nbsp;)', till = end => `(?:(?!${end}).)*${end}`, NAME = `<i class="v">${till('</i>')}(?:<sup>[^<]*</sup>)?`, FR = `<span class="fr"${till('</span></span>')}`;
+    const GLUE = new RegExp(`(<mark[^>]*>)?([(−«]*${FR}[)»]*)(</mark>)?([).,;:!?»]*)`, 'g'), nw = s => `<span class="nw">${s}</span>`;
+    const INTO = new RegExp(`(${FR}\\)*)</span>([.,;:!?»]+)`, 'g'); // «…= 9/5</span>.» → точку внутрь
+    const ONE = `(?:${FR}|${NAME}|\\d+(?:,\\d+)?(?!\\d)|det${SP}${NAME}|[IV]{1,3}(?![A-Za-z]))`;
+    const ATOM = `(?:<mark[^>]*>|[(−])*${ONE}+(?:\\)|</mark>)*`, RUN = new RegExp(`${ATOM}(?:${SP}[=+−·:×≠≤≥≈]${SP}${ATOM})+[.,;:!?»]*`, 'g');
     const even = s => { let d = 0; for (const t of s.match(/<\/?mark/g) || []) { d += t[1] === '/' ? -1 : 1; if (d < 0) return false; } return !d; };
     const hold = s => {
-      let tail = '';
-      while (!even(s) && s.endsWith('</mark>')) { s = s.slice(0, -7); tail += '</mark>'; }
-      return (even(s) && plain(s).length <= 24 ? `<span class="nw">${s}</span>` : s) + tail;
+      if (even(s)) return plain(s).length <= 25 ? nw(s) : s;
+      let [, x, tail] = s.match(/^([^]*?)([.,;:!?»]*)$/);
+      while (!even(x) && x.endsWith('</mark>')) { x = x.slice(0, -7); tail = '</mark>' + tail; }
+      return (even(x) && plain(x).length <= 25 ? nw(x) : x) + tail;
     };
-    return html => String(html).replace(RUN, run => (plain(run).length <= 24 ? hold(run)
+    return html => String(html).replace(RUN, run => (plain(run).length <= 25 ? hold(run)
       : run.split(/(?: |&nbsp;)=(?: |&nbsp;)/).map((p, i) => hold((i ? '=&nbsp;' : '') + p)).join(' ')))
-      .replace(/ ([=+−·:×≠≤≥≈]) (?=\S)/g, ' $1&nbsp;').replace(/([\d>])-(?=[а-яё]{1,3}(?![а-яё]))/g, '$1-\u2060');
+      .replace(/ ([=+−·:×≠≤≥≈]) (?=\S)/g, ' $1&nbsp;').replace(/([\d>])-(?=[а-яё]{1,3}(?![а-яё]))/g, '$1-\u2060').replace(/([\d>]) (?=кг)/g, '$1&nbsp;')
+      .replace(INTO, '$1$2</span>').replace(GLUE, (all, open = '', x, close = '', end) => (!open === !close ? (open || end || !x.startsWith('<') || !x.endsWith('>') ? nw(all) : all) : open + nw(x) + close + end));
   })();
 
   /* 5, −3, 1/2 → «5 − 3 + 1/2» */
