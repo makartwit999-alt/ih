@@ -2,8 +2,8 @@
 (T => {
   'use strict';
   const { num, ma, mb, mc, lines, auto, cell, later, step, task, calc, chain } = T;
-  const { P, Q, QD, QS, PD, PS, rub, pcs, good, eqP, qD, qS, top, low, sup, given, GIVEN, lineD, lineS, atD, atS, diff, tri, times, meet, market, prices, taxed, taxes } = T.mk, graph = T.graph;
-  const LV = ['Проще', 'Сложнее'], TT = T.v('T'), size = lvl => q => (lvl ? q.a > 140 : q.a <= 220);
+  const { P, Q, QD, QS, PD, PS, rub, pcs, good, eqP, qD, qS, top, low, dem, sup, given, GIVEN, lineD, lineS, atD, atS, diff, tri, times, meet, market, graded, plus, free, sg, putS, prices, taxed, taxes } = T.mk, graph = T.graph;
+  const LV = ['Проще', 'Сложнее'], TT = T.v('T');
 
   /* Налог сдвигает предложение: Q = d(P − t) − c. У дотации знак другой, поэтому у обеих одна формула с g = +1 или −1 */
   const shiftS = (m, t, g) => ({ ...m, c: m.c + g * m.d * t });
@@ -27,17 +27,18 @@
     },
   });
   const fresh = (m, t, g) => {
-    const n = shiftS(m, t, g), dt = m.d * t, op = g > 0 ? '−' : '+', cl = g > 0 ? '+' : '−';
+    /* up — в предложении плюс. cl — что сделать с числом без P: прибавить к нему ответ сверху или вычесть */
+    const n = shiftS(m, t, g), dt = m.d * t, op = g > 0 ? '−' : '+', up = plus(m), C = free(m), N = free(n), s = sg(m), more = up === g < 0, cl = more ? '+' : '−';
     return step({
       name: 'Новая формула предложения', tag: 'new',
-      say: [`Ставим ${P} ${op} ${t} вместо ${P}: ${QS} = ${m.d} · (${P} ${op} ${t}) − ${m.c}.`, `Число ${m.d} умножается на всё, что в скобке: и на ${P}, и на ${t}.`],
+      say: [`Ставим ${P} ${op} ${t} вместо ${P}: ${QS} = ${m.d} · (${P} ${op} ${t}) ${s} ${C}.`, `Число ${m.d} умножается на всё, что в скобке: и на ${P}, и на ${t}.`],
       boards: [lineS(m, { title: 'Предложение было' }), lines('x', [sizeLine(t, g)]), lines('k', [
-        [`${m.d} · ${t} = `, cell(dt, times(m.d, t, `${ma(`число перед ${P}`)} × ${mc(NAME[g])}`), [['ss:0:0', 'a'], ['x:0:0', 'c']], { tag: 'dt' })],
-        [`${QS} = ${m.d}${P} ${op} `, later(0, 0, num(dt), '?'), ` − ${m.c}`],
-        [`${m.c} ${cl} `, later(0, 0, num(dt), '?'), ' = ', cell(n.c, calc(n.c, [`${ma(m.c)} ${cl} ${mc(dt)}`, num(n.c)], `${ma('второе число')} ${cl} ${mc('ответ сверху')}`,
-          [g > 0 ? `Из ${m.d}${P} вычитаем ${dt}, а потом ещё ${m.c}. Вместе вычитаем ${m.c} + ${dt} = ${n.c}.` : `К ${m.d}${P} прибавляем ${dt}, а потом вычитаем ${m.c}. Всего вычитаем ${m.c} − ${dt} = ${n.c}.`],
-          [[m.c - g * dt, g > 0 ? 'Налог уменьшает предложение, поэтому вычитать нужно больше, чем раньше.' : 'Дотация увеличивает предложение, поэтому вычитать нужно меньше, чем раньше.'], [m.c + g * t, `Забыто число перед ${P}: умножь ${t} на ${m.d}.`]]), [['ss:0:1', 'a'], ['k:0:0', 'c']], { tag: 'new' })],
-        [`${QS} = ${m.d}${P} − `, later(2, 0, num(n.c), '?')],
+        [`${m.d} · ${t} = `, cell(dt, times(m.d, t, `${ma(`число перед ${P}`)} · ${mc(NAME[g])}`), [['ss:0:0', 'a'], ['x:0:0', 'c']], { tag: 'dt' })],
+        [`${QS} = ${m.d}${P} ${op} `, later(0, 0, num(dt), '?'), ` ${s} ${C}`],
+        [`${C} ${cl} `, later(0, 0, num(dt), '?'), ' = ', cell(N, calc(N, [`${ma(C)} ${cl} ${mc(dt)}`, num(N)], `${ma('второе число')} ${cl} ${mc('ответ сверху')}`,
+          [`${g > 0 ? `Из ${m.d}${P} вычитаем` : `К ${m.d}${P} прибавляем`} ${dt}, а потом ${more ? 'ещё ' : up ? 'прибавляем ' : 'вычитаем '}${C}. ${more ? 'Вместе' : 'Всего'} ${up ? 'прибавляем' : 'вычитаем'} ${C} ${cl} ${dt} = ${N}.`],
+          [[C + (more ? -dt : dt), `${g > 0 ? 'Налог уменьшает' : 'Дотация увеличивает'} предложение, поэтому ${up ? 'прибавлять' : 'вычитать'} нужно ${more ? 'больше' : 'меньше'}, чем раньше.`], [C + (more ? t : -t), `Забыто число перед ${P}: умножь ${t} на ${m.d}.`]]), [['ss:0:1', 'a'], ['k:0:0', 'c']], { tag: 'new' })],
+        [`${QS} = ${m.d}${P} ${s} `, later(2, 0, num(N), '?')],
       ])],
       after: `Теперь ${QS} = ${sup(n)}, где ${P} — цена на ценнике. При любой такой цене выставят на ${dt}&nbsp;шт. ${g > 0 ? 'меньше' : 'больше'}, чем раньше.`,
     });
@@ -56,7 +57,7 @@
       boards: [lineD(m), lineS(m, { title: `Предложение до ${g > 0 ? 'налога' : 'дотации'}` }), lines('x', [[`${PD} = `, auto(pd, null, [], { was: '#PD' }), '&nbsp;₽'], sizeLine(t, g)], { title: 'Нашли' }), lines('k', [
         [`${PS} = ${pd} ${op} ${t} = `, cell(ps, c, [['x:0:0', 'a'], ['x:1:0', 'c']], { tag: 'PS' }), '&nbsp;₽'],
         [`${QD} = ${m.a} − ${m.b} · ${pd} = `, cell(q, atD(m, pd), [['sd:0:0', 'a'], ['sd:0:1', 'b'], ['x:0:0', 'c']], { tag: 'Q' }), '&nbsp;шт.'],
-        [`${QS} = ${m.d} · `, later(0, 0, num(ps), 'цена продавца'), ` − ${m.c} = `, cell(q, atS(m, ps), [['ss:0:0', 'b'], ['k:0:0', 'c'], ['ss:0:1', 'a']]), '&nbsp;шт.']])],
+        [`${QS} = ${m.d} · `, later(0, 0, num(ps), 'цена продавца'), ` ${sg(m)} ${free(m)} = `, cell(q, atS(m, ps), [['ss:0:0', 'b'], ['k:0:0', 'c'], ['ss:0:1', 'a']]), '&nbsp;шт.']])],
       after: `Оба раза ${q}, значит, всё найдено верно. Без ${g > 0 ? 'налога' : 'дотации'} продавали ${qD(m, eqP(m))}.`,
     });
   };
@@ -65,7 +66,7 @@
     return step({
       name: g > 0 ? 'Сколько получит государство' : 'Сколько потратит государство', tag: 'T',
       say: [g > 0 ? `С каждой проданной штуки государство получает ${rub(t)}. Умножаем на количество.` : `За каждую проданную штуку государство отдаёт ${rub(t)}. Умножаем на количество.`],
-      boards: [lines('x', [sizeLine(t, g), ['продают: ', auto(q, null, [], { was: '#Q' }), '&nbsp;шт.']]), lines('k', [[`${g > 0 ? TT : 'расход'} = ${t} · ${q} = `, cell(t * q, times(t, q, `${ma(NAME[g])} × ${mc('количество')}`, [], [[t * q0, `Умножено на старое количество. Теперь продают ${q}.`]]), [['x:0:0', 'a'], ['x:1:0', 'c']], { tag: 'T' }), '&nbsp;₽']])],
+      boards: [lines('x', [sizeLine(t, g), ['продают: ', auto(q, null, [], { was: '#Q' }), '&nbsp;шт.']]), lines('k', [[`${g > 0 ? TT : 'расход'} = ${t} · ${q} = `, cell(t * q, times(t, q, `${ma(NAME[g])} · ${mc('количество')}`, [], [[t * q0, `Умножено на старое количество. Теперь продают ${q}.`]]), [['x:0:0', 'a'], ['x:1:0', 'c']], { tag: 'T' }), '&nbsp;₽']])],
       figure: graph(m, { [g > 0 ? 'tax' : 'sub']: t }),
     });
   };
@@ -79,16 +80,16 @@
     return x.sum && !T.eq(x.sum, t * q) ? (T.eq(x.sum, t * qD(m, p0)) ? 'Деньги посчитаны по старому количеству, а нужно по новому.' : `Осталось исправить деньги государства: ${t} умножить на новое количество.`) : '';
   };
 
-  const pickTax = (r, ok) => { const m = market(r, q => ok(q) && taxes(q).length > 0); return { m, t: r.pick(taxes(m)) }; };
+  const pickTax = (r, find) => { const m = find(q => taxes(q).length > 0); return { m, t: r.pick(taxes(m)) }; }; // find — каким способом искать рынок
 
   /* ---------- Налог: новая формула и цена на ценнике ---------- */
   task('taxeq', {
     name: 'Цена после налога', levels: LV, need: 2,
-    make: (r, lvl) => pickTax(r, size(lvl)),
+    make: (r, lvl) => pickTax(r, ok => graded(r, lvl, ok)),
     build({ m, t }) {
       const n = shiftS(m, t, 1), p0 = eqP(m), pd = eqP(n);
       const last = tag(m, t, 1);
-      last.after = `Раньше цена была ${rub(p0)}, теперь на ценнике ${rub(pd)}. Она выросла на ${pd - p0}&nbsp;₽, а не на все ${t}: остальное продавцы заплатят из своего кармана.`;
+      last.after = `Без налога вышло бы ${rub(p0)}: это ответ уравнения ${dem(m)} = ${sup(m)}. Теперь на ценнике ${rub(pd)}. Цена выросла на ${pd - p0}&nbsp;₽, а не на все ${t}: остальное продавцы заплатят из своего кармана.`;
       last.figure = graph(m, { tax: t });
       return {
         ask: `<p>Рынок ${good(m)[1]}. ${taxText({ m, t })}. Какую цену увидят покупатели?</p>`, given: [given(m)],
@@ -101,11 +102,11 @@
   /* ---------- Кто платит налог ---------- */
   task('burden', {
     name: 'Как делится налог', need: 2,
-    make: r => pickTax(r, q => q.b !== q.d),
+    make: r => pickTax(r, ok => market(r, q => q.b !== q.d && ok(q))),
     build({ m, t }) {
       const { p, pd, ps } = taxed(m, t), x = pd - p, y = p - ps, buy = x > y;
       const src = lines('x', [['цена до налога: ', auto(p), '&nbsp;₽'], ['на ценнике теперь: ', auto(pd), '&nbsp;₽'], ['налог: ', auto(t), '&nbsp;₽']], { title: 'Дано', note: () => `${GIVEN} Вычислять его не нужно.` });
-      const weak = buy ? `на каждый рубль цены спрос меняется на ${m.b}&nbsp;шт., а предложение на ${m.d}` : `на каждый рубль цены предложение меняется на ${m.d}&nbsp;шт., а спрос на ${m.b}`;
+      const weak = buy ? `на каждый рубль цены покупают на ${m.b}&nbsp;шт. меньше, а выставляют на ${m.d} больше` : `на каждый рубль цены выставляют на ${m.d}&nbsp;шт. больше, а покупают на ${m.b} меньше`;
       return {
         ask: `<p>Рынок ${good(m)[1]}. ${taxText({ m, t })}. Раньше цена была ${rub(p)}, теперь на ценнике ${rub(pd)}. Сколько из ${rub(t)} заплатил покупатель и сколько продавец?</p>`, given: [given(m)],
         steps: [step({
@@ -134,7 +135,7 @@
   /* ---------- Задание целиком ---------- */
   task('tax', {
     name: 'Рынок с налогом', levels: LV, need: 2,
-    make: (r, lvl) => pickTax(r, size(lvl)),
+    make: (r, lvl) => pickTax(r, ok => graded(r, lvl, ok)),
     build({ m, t }) {
       const { pd, ps, q, sum } = taxed(m, t);
       return {
@@ -147,10 +148,10 @@
   });
 
   /* ---------- Дотация ---------- */
-  const aids = m => [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 15, 16, 18, 20].filter(t => { const n = shiftS(m, t, -1), p = eqP(n); return n.c > 0 && Number.isInteger(p) && p >= 5; });
+  const aids = m => [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 15, 16, 18, 20].filter(t => { const n = shiftS(m, t, -1), p = eqP(n); return n.c * m.c > 0 && Number.isInteger(p) && p >= 5; });
   task('subs', {
     name: 'Рынок с дотацией', levels: LV, need: 2,
-    make(r, lvl) { const m = market(r, q => size(lvl)(q) && aids(q).length > 0); return { m, t: r.pick(aids(m)) }; },
+    make(r, lvl) { const m = graded(r, lvl, q => aids(q).length > 0); return { m, t: r.pick(aids(m)) }; },
     build({ m, t }) {
       const n = shiftS(m, t, -1), pd = eqP(n), q = qD(m, pd);
       return {
@@ -166,7 +167,7 @@
   const TRI = ['высота', 'сколько штук'];
   const topCalc = m => T.quotient(m.a, m.b, `${ma('первое число')} : ${mb(`число перед ${P}`)}`), lowCalc = m => T.quotient(m.c, m.d, `${ma('второе число')} : ${mb(`число перед ${P}`)}`);
   /* Цена, при которой число штук чётное или высота чётная: площадь выйдет целой */
-  const anyPrice = (r, lvl, q, h) => { const fit = m => prices(m, p => q(m, p) >= 10 && q(m, p) <= 200 && (q(m, p) * h(m, p)) % 2 === 0), m = market(r, x => size(lvl)(x) && fit(x).length > 0); return { m, p: r.pick(fit(m)) }; };
+  const anyPrice = (r, lvl, q, h) => { const fit = m => prices(m, p => q(m, p) >= 10 && q(m, p) <= 200 && (q(m, p) * h(m, p)) % 2 === 0), m = graded(r, lvl, x => fit(x).length > 0, true); return { m, p: r.pick(fit(m)) }; };
   task('cs', {
     name: 'Излишек покупателей', levels: LV, need: 2,
     make: (r, lvl) => anyPrice(r, lvl, qD, (m, p) => top(m) - p),
@@ -225,7 +226,7 @@
   /* ---------- Потери от налога ---------- */
   task('loss', {
     name: 'Излишки и потери после налога', levels: LV, need: 2,
-    make: (r, lvl) => pickTax(r, size(lvl)),
+    make: (r, lvl) => pickTax(r, ok => graded(r, lvl, ok, true)),
     build({ m, t }) {
       const X = taxed(m, t), { p, q0, pd, ps, q } = X, K = top(m), lo = low(m), h1 = K - pd, h2 = ps - lo, dq = q0 - q;
       const known = lines('x', [[`${PD} = `, auto(pd), '&nbsp;₽'], [`${PS} = `, auto(ps), '&nbsp;₽'], ['продают: ', auto(q), '&nbsp;шт.']], { title: 'После налога', note: () => `${GIVEN} Как такое число находят, учит урок про налог.` });
@@ -238,13 +239,13 @@
             ['высота: ', later(0, 0, num(K), '?'), ` − ${pd} = `, cell(h1, diff(K, pd, `${ma('самая высокая цена')} − ${mc('цена покупателя')}`), [['k:0:0', 'a'], ['x:0:0', 'c']])],
             ['излишек: ', later(1, 0, num(h1), 'высота'), ` · ${q} : 2 = `, cell(X.cs, tri(h1, q, TRI, [[h1 * q0 / 2, `Взято старое количество. Теперь продают ${q}.`]]), [['k:1:0', 'a'], ['x:2:0', 'c']], { tag: 'cs' }), '&nbsp;₽']])],
         }), step({
-          name: 'Излишек продавцов', tag: 'ps', say: [`Треугольник под тем, что остаётся продавцу, ${rub(ps)}. Снизу он начинается там, где ${QS} = 0.`],
+          name: 'Излишек продавцов', tag: 'ps', say: [`Треугольник под новой ценой продавца, ${rub(ps)}. Снизу он начинается там, где ${QS} = 0.`],
           boards: [lineS(m), known, lines('k', [
             [`самая низкая цена: ${m.c} : ${m.d} = `, cell(lo, lowCalc(m), [['ss:0:1', 'a'], ['ss:0:0', 'b']])],
             [`высота: ${ps} − `, later(0, 0, num(lo), '?'), ' = ', cell(h2, diff(ps, lo, `${ma('цена продавца')} − ${mc('самая низкая цена')}`), [['x:1:0', 'a'], ['k:0:0', 'c']])],
             ['излишек: ', later(1, 0, num(h2), 'высота'), ` · ${q} : 2 = `, cell(X.ss, tri(h2, q, TRI, [[h2 * q0 / 2, `Взято старое количество. Теперь продают ${q}.`]]), [['k:1:0', 'a'], ['x:2:0', 'c']], { tag: 'ss' }), '&nbsp;₽']])],
         }), step({
-          name: 'Потери общества', tag: 'loss', say: [`Из-за налога часть сделок сорвалась. Выгода от них не досталась никому, даже государству. На рисунке это треугольник между линиями: одна сторона — налог, другая — сколько штук перестали продавать.`],
+          name: 'Потери общества', tag: 'loss', say: [`Из-за налога часть сделок сорвалась. Выгода от них не досталась никому, даже государству. На рисунке это треугольник между линиями: его сторона — налог, а высота — сколько штук перестали продавать.`],
           boards: [lines('y', [['продавали: ', auto(q0, null, [], { note: GIVEN }), '&nbsp;шт.'], ['продают: ', auto(q, null, [], { note: GIVEN }), '&nbsp;шт.'], ['налог: ', auto(t, null, [], { note: GIVEN }), '&nbsp;₽']]), lines('k', [
             [`сорвалось: ${q0} − ${q} = `, cell(dq, diff(q0, q, `${ma('продавали')} − ${mc('продают')}`), [['y:0:0', 'a'], ['y:1:0', 'c']]), '&nbsp;шт.'],
             [`потери: ${t} · `, later(0, 0, num(dq), '?'), ' : 2 = ', cell(X.loss, tri(t, dq, ['налог', 'сорвалось'], [[t * q / 2, 'Умножать нужно на сорвавшиеся сделки, а не на те, что остались.']]), [['y:2:0', 'a'], ['k:0:0', 'c']], { tag: 'loss' }), '&nbsp;₽']])],

@@ -71,11 +71,13 @@ const lib = () => {
       if (out(r)) fail(`${where}: подпись «${s}» вылезла за рисунок`);
       all.slice(i + 1).forEach(([z, q]) => { if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 5) fail(`${where}: подписи «${s}» и «${z}» легли друг на друга`); });
     });
-    const ink = [...svg.querySelectorAll('.mk-d, .mk-s')].map(p => p.getAttribute('d').match(/-?[\d.]+/g).map(Number)); // буква D или S стоит рядом с линией, а не на ней
+    const path = q => [...svg.querySelectorAll(q)].map(p => p.getAttribute('d').match(/-?[\d.]+/g).map(Number)), line = path('.mk-d, .mk-s'), all2 = [...line, ...path('.arrow')]; // буква D или S стоит рядом с линией и стрелкой, а не на них, «дефицит» — между линиями
     for (const t of svg.querySelectorAll('text')) {
-      if (!/^[DS]( |$)/.test(t.textContent)) continue;
+      const word = /^(дефицит|избыток)/.test(t.textContent), ink = word ? line : all2;
+      if (!word && !/^[DS]( |$)/.test(t.textContent)) continue;
       const b = t.getBBox(), y = +t.getAttribute('y'), on = ([x1, y1, x2, y2]) => { for (let k = 0; k <= 1; k += 0.004) { const x = x1 + (x2 - x1) * k, z = y1 + (y2 - y1) * k; if (x > b.x && x < b.x + b.width && z > y - 11 && z < y + 1) return true; } return false; };
-      if (ink.some(on)) fail(`${where}: буква «${t.textContent}» легла на линию`);
+      if (ink.some(on)) fail(`${where}: подпись «${t.textContent}» легла на линию`);
+      if (word && y > +svg.getAttribute('height') - 46 - 5) fail(`${where}: подпись «${t.textContent}» легла на ось`);
     }
   });
   const junk = where => { const m = document.body.innerText.match(/undefined|NaN|\[object|\$|@|null/); if (m) fail(`${where}: в тексте «${m[0]}»`); };

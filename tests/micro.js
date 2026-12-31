@@ -88,6 +88,17 @@ module.exports = ({ answer, fail, checkBuild, count }) => {
     step: (w, s) => { if (s.go.type === 'choice') { if (T.nots(s.go).length !== s.go.options.length - 1) fail(w, 'не у всех неверных вариантов сказано, почему они не подходят'); count(); } },
     /* Рынок пирожков из уроков: ответы посчитаны вручную */
     last: ids => {
+      /* «Сложнее» — это другие задачи, а не те же самые. Плюс в предложении бывает только там и там, где ему учат */
+      const UP = ['subst', 'solve', 'equil', 'gap', 'limit', 'move', 'taxeq', 'tax', 'subs'];
+      for (const id of ids) {
+        const t = T.tasks[id];
+        if (!t.levels) continue;
+        const [easy, hard] = [0, 1].map(lvl => Array.from({ length: 150 }, (_, i) => t.make(T.rng(i * 104729 + 7), lvl)));
+        const key = p => JSON.stringify({ ...p, g: 0, m: p.m && { ...p.m, g: 0 } }), seen = new Set(easy.map(key)), up = p => (p.m || p).c < 0 || p.n < 0;
+        if (id !== 'rev' && hard.some(p => seen.has(key(p)))) fail('уровни ' + id, 'одна и та же задача на обоих уровнях'); // у выручки второй уровень включает первый
+        if (easy.some(up) || hard.some(up) !== UP.includes(id) || (UP.includes(id) && hard.every(up))) fail('уровни ' + id, 'плюс в предложении не там, где нужно');
+        count();
+      }
       const want = (id, p, need) => { if (!ids.includes(id)) return; const b = T.tasks[id].build({ m: PIES, ...p }); checkBuild(id, 'пирожки', 0, b); const a = Object.values(answer(b)).map(txt).join(' '); if (a !== need) fail('пирожки ' + id, `получили ${a}, ждали ${need}`); };
       want('equil', {}, '30 60');
       want('limit', { kind: 'top', x: 20 }, '80 20 20');

@@ -94,7 +94,7 @@ window.T = window.T || {};
 
   /* Чтобы «10 − 6 = 4» не рвалось на две строки: короткое равенство держим вместе,
      длинное переносим только перед «=» или перед знаком действия. «2-й» тоже не рвём.
-     Минус и скобка перед дробью, точка и запятая после неё стоят с ней на одной строке. */
+     Минус и скобка перед дробью, точка и запятая после неё стоят с ней на одной строке. Строка не начинается с тире. */
   const tidy = (() => {
     const SP = '(?: |&nbsp;)', till = end => `(?:(?!${end}).)*${end}`, NAME = `<i class="v">${till('</i>')}(?:<sup>[^<]*</sup>)?`, FR = `<span class="fr"${till('</span></span>')}`;
     const GLUE = new RegExp(`(<mark[^>]*>)?([(−«]*${FR}[)»]*)(</mark>)?([).,;:!?»]*)`, 'g'), nw = s => `<span class="nw">${s}</span>`;
@@ -110,7 +110,7 @@ window.T = window.T || {};
     };
     return html => String(html).replace(RUN, run => (plain(run).length <= 25 ? hold(run)
       : run.split(/(?: |&nbsp;)=(?: |&nbsp;)/).map((p, i) => hold((i ? '=&nbsp;' : '') + p)).join(' ')))
-      .replace(/ ([=+−·:×≠≤≥≈]) (?=\S)/g, ' $1&nbsp;').replace(/([\d>])-(?=[а-яё]{1,3}(?![а-яё]))/g, '$1-\u2060').replace(/([\d>]) (?=кг|₽|шт\.|%)/g, '$1&nbsp;')
+      .replace(/ ([=+−·:×≠≤≥≈]) (?=\S)/g, ' $1&nbsp;').replace(/([\d>])-(?=[а-яё]{1,3}(?![а-яё]))/g, '$1-\u2060').replace(/([\d>]) (?=кг|₽|шт\.|%)/g, '$1&nbsp;').replace(/ — /g, '&nbsp;— ')
       .replace(INTO, '$1$2</span>').replace(GLUE, (all, open = '', x, close = '', end) => (!open === !close ? (open || end || !x.startsWith('<') || !x.endsWith('>') ? nw(all) : all) : open + nw(x) + close + end));
   })();
 

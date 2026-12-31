@@ -24,47 +24,54 @@
     const L = { area: '', guide: '', line: '', mark: '', name: '' };
     const poly = (cls, ...q) => { L.area += `<polygon points="${q.map(([a, z]) => `${f1(X(a))},${f1(Y(z))}`).join(' ')}" class="${cls}"/>`; };
     const path = (layer, cls, ...q) => { L[layer] += `<path d="M${q.map(([a, z]) => `${f1(X(a))} ${f1(Y(z))}`).join('L')}" class="${cls}"/>`; };
-    const dot = (q, p, old) => { L.mark += `<circle cx="${f1(X(q))}" cy="${f1(Y(p))}" r="6" class="dot${old ? ' past' : ''}"/>`; };
+    const ink = []; // что уже нарисовано: линии, стрелки, точки и подписи. Новая подпись их обходит
+    const dot = (q, p, old) => { const x = X(q), y = Y(p); L.mark += `<circle cx="${f1(x)}" cy="${f1(y)}" r="6" class="dot${old ? ' past' : ''}"/>`; for (const n of [-4, 4]) ink.push([x - 6, y + n, x + 6, y + n]); };
     const name = (x, y, s, a = 'start', cls = '') => { L.name += `<text x="${f1(x)}" y="${f1(y)}" text-anchor="${a}"${cls ? ` class="${cls}"` : ''}>${s}</text>`; };
     const ps = [], qs = [], tick = (p, q) => { if (p) ps.push(p); if (q) qs.push(q); }; // числа на осях: первые важнее, остальные встают, если хватает места
     const spot = (q, p, cls = 'guide') => { if (q && p) path('guide', cls, [0, p], [q, p], [q, 0]); dot(q, p); tick(p, q); }; // точка и пунктир от неё к осям
     const arrow = (a, z, off = 0) => { // off — насколько стрелка отступает от линии вбок
       const [x1, y1, x2, y2] = [X(a[0]), Y(a[1]), X(z[0]), Y(z[1])], len = Math.hypot(x2 - x1, y2 - y1) || 1, u = (x2 - x1) / len, w = (y2 - y1) / len, side = u < 0 ? -off : off;
       const at = (k, n = 0) => `${f1(x1 + u * k + w * (side + n))} ${f1(y1 + w * k - u * (side + n))}`, e = len - 5;
-      if (len > 14) L.mark += `<path d="M${at(5)}L${at(e)}M${at(e - 7, 5)}L${at(e)}L${at(e - 7, -5)}" class="arrow"/>`;
+      if (len > 14) { L.mark += `<path d="M${at(5)}L${at(e)}M${at(e - 7, 5)}L${at(e)}L${at(e - 7, -5)}" class="arrow"/>`; for (const n of [-5, 5]) ink.push([...at(0, n).split(' '), ...at(len, n).split(' ')].map(Number)); }
     };
 
     /* Сами линии: спрос идёт вниз, предложение вверх, пока помещаются */
     const ends = k => { const p = Math.min(P1 * 0.97, (Q1 * 0.98 + k.c) / k.d); return [qS(k, p), p]; };
-    const ink = o.limit ? [[l, Y(o.limit[1]), W, Y(o.limit[1])]] : []; // что уже нарисовано: буквы D и S это обходят
-    const draw = (cls, a, z) => { path('line', cls, a, z); ink.push([X(a[0]), Y(a[1]), X(z[0]), Y(z[1])]); };
-    const drawD = (k, cls) => { const a = Math.max(0, qD(k, P1)), z = Math.min(k.a, Q1); draw(`mk-d${cls}`, [a, (k.a - a) / k.b], [z, (k.a - z) / k.b]); };
-    const drawS = (k, cls) => draw(`mk-s${cls}`, k.c >= 0 ? [0, low(k)] : [-k.c, 0], ends(k));
-    const letters = [], letter = (s, ...spots) => { // первое место, где буква помещается и не задевает линии и другую букву
-      const free = ([x, y, a]) => {
-        const xa = (a === 'end' ? x - 10 : x) - 2, xb = xa + 14, ya = y - 13, yb = y + 2;
-        return xb < W + 1 && ya > (xa < 80 ? 18 : 1) && yb < H - b && !letters.some(k => Math.abs(k[0] - xa) < 14 && Math.abs(k[1] - ya) < 15) && !ink.some(([x1, y1, x2, y2]) => {
+    /* Подпись встаёт на первое место из списка, где она помещается и ничего не задевает. w — её ширина, up и low — сколько она занимает над строкой и под ней.
+       Если места нет, встаёт на первое из списка, а при extra: true не встаёт совсем и отвечает false */
+    const put = (s, w, cls, spots, extra, up = 13, low = 2) => {
+      const box = ([x, y, a]) => { const xa = a === 'end' ? x - w : a === 'middle' ? x - w / 2 : x; return [xa - 2, y - up, xa + w + 2, y + low]; };
+      const free = q => {
+        const [xa, ya, xb, yb] = box(q);
+        return xa > l && xb < W + 1 && ya > (xa < 80 ? 18 : 1) && q[1] + 6 < H - b && !ink.some(([x1, y1, x2, y2]) => {
           const p = Math.max(xa, Math.min(x1, x2)), q = Math.min(xb, Math.max(x1, x2)), at = v => y1 + (y2 - y1) * (v - x1) / (x2 - x1 || 1);
           return p <= q && Math.max(at(p), at(q)) > ya && Math.min(at(p), at(q)) < yb;
         });
       };
-      const [x, y, a] = spots.find(free) || spots[0]; name(x, y, s, a, 'it'); letters.push([(a === 'end' ? x - 10 : x) - 2, y - 13]);
+      const q = spots.find(free) || (extra ? null : spots[0]);
+      if (!q) return false;
+      const [xa, ya, xb, yb] = box(q);
+      name(q[0], q[1], s, q[2], cls); for (const y of [ya, (ya + yb) / 2, yb]) ink.push([xa, y, xb, y]);
+      return true;
     };
-    const nameD = left => letter('D', ...(left ? [0.72, 0.8, 0.62] : [0.86, 0.8, 0.92, 0.72]).map(k => { const q = Math.min(m.a, Q1) * k, x = X(q), y = Y((m.a - q) / m.b); return left ? [x - 8, y + 16, 'end'] : [x + 8, y - 7, 'start']; }));
+    const late = []; // подписи, которые встают, когда все точки уже на месте
+    const draw = (cls, a, z) => { path('line', cls, a, z); ink.push([X(a[0]), Y(a[1]), X(z[0]), Y(z[1])]); };
+    const drawD = (k, cls) => { const a = Math.max(0, qD(k, P1)), z = Math.min(k.a, Q1); draw(`mk-d${cls}`, [a, (k.a - a) / k.b], [z, (k.a - z) / k.b]); };
+    const drawS = (k, cls) => draw(`mk-s${cls}`, k.c >= 0 ? [0, low(k)] : [-k.c, 0], ends(k));
+    const nameD = left => {
+      const at = (k, up) => { const q = Math.min(m.a, Q1) * k, x = X(q), y = Y((m.a - q) / m.b); return up ? [x + 8, y - 7, 'start'] : [x - 8, y + 16, 'end']; }, K = [0.86, 0.8, 0.92, 0.72, 0.62, 0.5, 0.4];
+      put('D', 10, 'it', [...(left ? [0.72, 0.8, 0.62] : K).map(k => at(k, !left)), ...K.map(k => at(k, left))]);
+    };
     const nameS = (k, s, right) => { // у верхнего конца линии: справа от неё или слева, длинная подпись — над концом
       const [q, p] = ends(k), x = X(q), y = Y(p), up = p > P1 * 0.96, w = s.length * 7.4;
-      if (s.length > 1) name(up ? Math.max(l + 26 + w / 2, Math.min(W - 4 - w / 2, x)) : x, y - 9, s, up ? 'middle' : 'end');
-      else { const after = [[x + 9, y + 12, 'start'], [W - 4, y + 24, 'end'], [x - 4, y + 34, 'end']], before = [[x - 10, y + 12, 'end'], [x, y - 9, 'end'], [x - 22, y - 5, 'end']]; letter(s, ...(right ? [...after, ...before] : [...before, ...after])); }
+      if (s.length > 1) { const e = up ? Math.max(l + 26 + w / 2, Math.min(W - 4 - w / 2, x)) + w / 2 : x; put(s, w, '', [0, 6, 12, 18, 24].flatMap(z => [0, 12, 24, 36, 48].map(n => [e - n, y - 9 - z, 'end']))); return; }
+      const [q0, p0] = k.c >= 0 ? [0, low(k)] : [-k.c, 0], after = [[x + 9, y + 12, 'start'], [W - 4, y + 24, 'end'], [x - 4, y + 34, 'end']], before = [[x - 10, y + 12, 'end'], [x, y - 9, 'end'], [x - 22, y - 5, 'end']];
+      const along = [0.9, 0.8, 0.7, 0.6, 0.5].map(f => [X(q0 + (q - q0) * f), Y(p0 + (p - p0) * f)]), A = along.map(([u, v]) => [u + 8, v + 15, 'start']), B = along.map(([u, v]) => [u - 8, v - 6, 'end']);
+      put(s, 10, 'it', right ? [...after, ...A, ...before, ...B] : [...before, ...B, ...after, ...A]);
     };
     if (D) { if (o.old && o.old.a !== m.a) drawD(o.old, ' faint'); drawD(m, ''); }
-    if (S) {
-      if (o.old && o.old.c !== m.c) drawS(o.old, ' faint');
-      drawS(m, moved ? ' thin' : '');
-      if (moved) drawS(moved, '');
-      if (moved) { nameS(t > 0 ? m : moved, 'S', true); nameS(t > 0 ? moved : m, t > 0 ? 'S с налогом' : 'S без дотации'); } else nameS(m, 'S', o.old ? m.c < o.old.c : ends(m)[1] > P1 * 0.96);
-    }
-    if (D) nameD(o.old && m.a < o.old.a);
-    if (o.old) {
+    if (S) { if (o.old && o.old.c !== m.c) drawS(o.old, ' faint'); drawS(m, moved ? ' thin' : ''); if (moved) drawS(moved, ''); }
+    if (o.old) { // стрелка от старой линии к новой
       const was = o.old;
       if (was.a !== m.a) { const p = 0.72 * Math.min(top(m), top(was)); arrow([qD(was, p), p], [qD(m, p), p]); }
       if (was.c !== m.c) { const from = Math.max(0, low(m), low(was)), p = from + 0.82 * (Math.min(ends(m)[1], ends(was)[1]) - from); arrow([qS(was, p), p], [qS(m, p), p]); }
@@ -73,14 +80,21 @@
     /* Что отмечено на этом рисунке */
     if (o.limit) {
       const [kind, x] = o.limit, up = kind === 'top', z = up ? P1 : 0;
-      poly('ban', [0, x], [Q1, x], [Q1, z], [0, z]); path('mark', 'wall', [0, x], [Q1, x]); tick(x);
-      if (up) name(X(Q1 * 0.5), h + 17, 'нельзя', 'middle', 'strong'); else name(l + 12, H - b - 11, 'нельзя', 'start', 'strong');
+      poly('ban', [0, x], [Q1, x], [Q1, z], [0, z]); path('mark', 'wall', [0, x], [Q1, x]); tick(x); ink.push([l, Y(x), W, Y(x)]);
+      put('нельзя', 56, 'strong', [up ? [X(Q1 * 0.5), h + 17, 'middle'] : [l + 12, H - b - 11, 'start']]);
     }
     if (o.at !== undefined) {
       const p = o.at, d = Math.max(0, qD(m, p)), s = Math.max(0, qS(m, p)), a = Math.min(d, s), z = Math.max(d, s);
       path('guide', 'guide', [0, p], [z, p], [z, 0]); if (a) path('guide', 'guide', [a, p], [a, 0]);
       tick(p, z); tick(0, a);
-      if (z > a) { path('mark', 'gap', [a, p], [z, p]); name((X(a) + X(z)) / 2, Y(p) + (d > s ? 23 : -12), `${d > s ? 'дефицит' : 'избыток'} ${dec(z - a)}`, 'middle', 'strong'); dot(s, p); }
+      if (z > a) {
+        path('mark', 'gap', [a, p], [z, p]); dot(s, p);
+        /* «Дефицит 60» — между линиями под отрезком или над ним. Если слово не помещается, остаётся само число */
+        const less = d > s, n = dec(z - a), x = (X(a) + X(z)) / 2, y = Y(p), aside = [0, 6, -6, 12, -12, 18, -18, 24, -24];
+        const row = from => Array.from({ length: 11 }, (_, i) => aside.map(k => [x + k, y + from + 3 * i * Math.sign(from), 'middle'])).flat(), near = less ? [...row(21), ...row(-9)] : [...row(-11), ...row(21)];
+        for (const n of [-6, 6]) ink.push([X(a) - 6, y + n, X(z) + 6, y + n]);
+        late.push(() => [`${less ? 'дефицит' : 'избыток'} ${n}`, n].some(w => put(w, w.length * 8.8, 'strong', near, true)));
+      }
       dot(d, p);
     }
     if (o.box !== undefined) { const p = o.box, q = qD(m, p); poly('ar-d', [0, 0], [0, p], [q, p], [q, 0]); spot(q, p); }
@@ -107,14 +121,16 @@
       dot(z.q, hi); dot(z.q, lo);
       tick(z.pd, z.q); tick(z.ps); tick(z.p, z.q0);
       const s = `${t > 0 ? 'налог' : 'дотация'} ${dec(Math.abs(t))}`;
-      /* Жёлтую полосу пересекает линия S. Подпись встаёт слева над ней или справа под ней, где хватит места */
-      const w = s.length * 7.2, px = Q1 / (W - l - 8), line = q => Y((q + m.c) / m.d + Math.max(t, 0));
-      const at = [[l + 6, 'start', Y(hi), Math.min(Y(lo), line((w + 6) * px))], [X(z.q) - 11, 'end', Math.max(Y(hi), line(z.q - (w + 11) * px)), Y(lo)]].find(k => k[3] - k[2] > 12);
-      if (at && X(z.q) - l > w + 16) name(at[0], (at[2] + at[3]) / 2 + 5, s, at[1], 'inside on-g');
+      /* Подпись стоит внутри жёлтой полосы, там, где её не пересекают линии. Если такого места нет, хватит слов под рисунком */
+      const w = s.length * 7.2, mid = (Y(hi) + Y(lo)) / 2 + 5, rows = [mid], places = [];
+      for (let y = Y(hi) + 11; y <= Y(lo) - 2; y++) rows.push(y);
+      rows.sort((i, j) => Math.abs(i - mid) - Math.abs(j - mid));
+      if (Y(lo) - Y(hi) > 12) for (let x = l + 6; x + w < X(z.q) - 9; x += 4) places.push(...rows.map(y => [x, y, 'start']));
+      put(s, w, 'inside on-g', places, true, 10, 1);
     }
     if (o.half) {
       const q = m.a / 2, p = top(m) / 2;
-      const by = (k, s) => { const z = Math.min(m.a * k, (W - 13 - s.length * 8.3 - l) * Q1 / (W - l - 8)); name(X(z) + 11, Y((m.a - z) / m.b) - 3, s); }; // справа от линии; на узком экране чуть выше, чтобы поместилось
+      const by = (k, s) => { const z = Math.min(m.a * k, (W - 13 - s.length * 8.3 - l) * Q1 / (W - l - 8)); put(s, s.length * 8.3, '', [[X(z) + 11, Y((m.a - z) / m.b) - 3, 'start']]); }; // справа от линии; на узком экране чуть выше, чтобы поместилось
       if (!pts.some(k => k[0] === q)) dot(q, p, true);
       if (W < 270) name(X(q) - 10, Y(p) + 20, 'E = −1', 'end'); else name(X(q) + 11, Y(p) - 7, 'E = −1');
       by(0.17, 'эластичный'); by(0.6, 'неэластичный');
@@ -123,6 +139,11 @@
     if (o.walk) { const [a, z] = o.walk; dot(...a, true); dot(...z); arrow(a, z, 13); }
     if (o.eq) { const p = eqP(m), q = qD(m, p); if (o.at !== undefined) { if (o.at !== p) dot(q, p, true); tick(p); } else spot(q, p); }
     if (o.oldEq) { const p = eqP(o.old), q = qD(o.old, p); path('guide', 'hair', [0, p], [q, p], [q, 0]); dot(q, p, true); tick(p, q); }
+
+    /* Подписи — последними: они обходят всё, что уже стоит на рисунке */
+    late.forEach(f => f());
+    if (S && moved) { nameS(t > 0 ? m : moved, 'S', true); nameS(t > 0 ? moved : m, t > 0 ? 'S с налогом' : 'S без дотации'); } else if (S) nameS(m, 'S', o.old ? m.c < o.old.c : ends(m)[1] > P1 * 0.96);
+    if (D) nameD(o.old && m.a < o.old.a);
 
     /* Оси и числа на них: каждое число только один раз и не вплотную к соседнему */
     const apart = (list, pos, gap) => list.reduce((ok, v) => (ok.every(w => Math.abs(pos(w) - pos(v)) >= gap(v, w)) ? [...ok, v] : ok), []), wide = n => dec(n).length * 7.6;
@@ -287,15 +308,15 @@
 
   /* Выручка — площадь прямоугольника «цена на количество» */
   fig.money = el => priced(el, 'mk-t', [5, 55, 5, 20], p => { const q = buys(p); return [{ m: M, show: 'D', box: p },
-    `<p>${TR} = ${mc(p)} · ${ma(q)} = <b>${rub(p * q)}</b></p><p>${p === 30 ? 'Больше выручки не бывает.' : p < 30 ? 'Цену выгодно поднять: уйдут немногие.' : 'Цену выгодно снизить: придёт много новых покупателей.'}</p>`]; });
+    `<p>${TR} = ${mc(p)} · ${ma(q)} = <b>${rub(p * q)}</b></p><p>${p === 30 ? 'Больше выручки не бывает.' : p < 30 ? 'Если поднять цену, выручка вырастет: уйдут немногие.' : 'Если снизить цену, выручка вырастет: придёт много новых покупателей.'}</p>`]; });
 
   /* Налог: две цены вместо одной */
   const taxes = (el, id, look) => {
     let t = 9;
-    const draw = play(el, stepper(id, 'Налог с пирожка, ₽', t), () => look(t));
+    const draw = play(el, stepper(id, 'Налог с пирожка, ₽', t), () => look(t));
     bindStep(el, id, () => t / 3, n => { t = 3 * Math.max(0, Math.min(6, n)); el.querySelector('#' + id).textContent = t; draw(); });
   };
-  fig.tax = el => taxes(el, 'mk-g', t => { const z = taxed(M, t); return [t ? { m: M, tax: t } : { m: M, eq: true }, `<p>${t ? `Покупатель платит ${rub(z.pd)}, продавцу остаётся ${rub(z.ps)}. Между ними ровно налог: ${z.pd} − ${z.ps} = ${t}. Продают ${z.q}&nbsp;шт. вместо 60. Государство получает ${t} · ${z.q} = ${rub(z.sum)}.` : 'Налога нет. Цена одна на всех, 30&nbsp;₽: сколько заплатил покупатель, столько и получил продавец.'}</p>`]; });
+  fig.tax = el => taxes(el, 'mk-g', t => { const z = taxed(M, t); return [t ? { m: M, tax: t } : { m: M, eq: true }, `<p>${t ? `Покупатель платит ${rub(z.pd)}, продавцу остаётся ${rub(z.ps)}. Между ними ровно налог: ${z.pd} − ${z.ps} = ${t}. Продают ${z.q}&nbsp;шт. вместо 60. Государство получает ${t} · ${z.q} = ${rub(z.sum)}. Это жёлтая полоса: высота ${t}, длина ${z.q}.` : 'Налога нет. Цена одна на всех, 30&nbsp;₽: сколько заплатил покупатель, столько и получил продавец.'}</p>`]; });
   fig.loss = el => taxes(el, 'mk-w', t => { const z = taxed(M, t); return [t ? { m: M, tax: t, areas: true } : { m: M, cs: 30, ps: 30 }, `${shares(M, t)}<p>${t ? `Вместе с государством: ${z.cs} + ${z.ss} + ${z.sum} = ${z.cs + z.ss + z.sum}. Без налога было 1350. Не хватает ${1350 - z.cs - z.ss - z.sum} — это потери.` : 'Налога нет, потерь тоже. Вся выгода, 900 + 450 = 1350&nbsp;₽, у покупателей и продавцов.'}</p>`]; });
 
   /* Кто платит налог: чем слабее покупатели отзываются на цену, тем больше достаётся им */
