@@ -127,7 +127,7 @@
       const given = S.mode === 'solo' ? B.givenSolo || B.given : B.given;
       /* Главное сверху: задача и шаг. Выбор уровня и другие числа нужны редко, поэтому они внизу */
       const how = modes.length > 1 && S.mode !== 'watch' ? `<div class="pl-bar"><div class="seg" role="group" aria-label="Как решать">${modes.map(m => `<button type="button" data-mode="${m}" aria-pressed="${S.mode === m}">${MODES[m]}</button>`).join('')}</div></div>` : '';
-      const set = doing && S.mode !== 'watch' ? `<div class="pl-set">${task.levels ? `<label><span>Уровень</span> <select id="lvl-${id}" data-lvl>${task.levels.map((t, i) => `<option value="${i}"${i === S.lvl ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}<button type="button" class="b3" data-act="new">Другие числа</button>${
+      const set = doing && S.mode !== 'watch' ? `<div class="pl-set">${task.levels ? `<label><span>Уровень</span> <select id="lvl-${id}" data-lvl>${task.levels.map((t, i) => `<option value="${i}"${i === S.lvl ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}<button type="button" class="b3" data-act="new">Другой пример</button>${
         cfg.fixed && !S.fixed ? `<button type="button" class="b3" data-act="mine">${(cfg.demo ? T.course.demo : T.course.mine)[1]}</button>` : ''}</div>` : '';
       const note = cfg.plain ? '' : doing && S.mode === 'watch' ? 'Разбор этой же задачи' : S.fixed ? cfg.from || (cfg.demo ? T.course.demo : T.course.mine)[0] : '';
       el.innerHTML = `${how}
@@ -145,7 +145,7 @@
       const list = T.explained(step).sort((a, b) => (a[1].ord ?? 0) - (b[1].ord ?? 0));
       const rail = n > 1 ? `<ol class="rail" aria-label="Шаги">${B.steps.map((s, i) => `<li><button type="button" data-go="${i}" ${S.mode === 'do' && i > S.far ? 'disabled' : ''} class="${i === S.i ? 'cur' : ''}${i < (S.mode === 'watch' ? S.i : S.far) || (i === S.i && S.mode === 'do' && S.solved) ? ' past' : ''}" aria-label="Шаг ${i + 1}: ${T.esc(plain(s.name))}"${i === S.i ? ' aria-current="step"' : ''}></button></li>`).join('')}</ol>` : '';
       const side = open && list.length;
-      /* Числа, которые на этом шаге не считают, тоже можно нажать */
+      /* Числа, которые на этом шаге не считают, тоже можно нажать. В разборе об этом сказано в самом верху страницы */
       const old = !(open && side) && !(cx.pick && !S.solved) && boards.some(b => T.cellsOf(b).some(([, c]) => !c.ask && (c.calc || c.past || c.before || c.note)));
       return `
         <div class="pl-top">${n > 1 ? `<p class="cnt">Шаг ${S.i + 1} из ${n}</p>` : ''}${rail}</div>
@@ -157,7 +157,7 @@
             ${boards.length ? `<div class="paper o2"><div class="boards${cx.pick && !S.solved ? ' picking' : ''}">${boards.map(b => T.renderBoard(b, cx)).join('')}</div></div>` : ''}
             ${step.figure && (open || step.figure.first) ? '<div class="fig o3" data-fig></div>' : ''}
             <div class="o4">${quiz()}<div class="msg" role="status">${told()}</div></div>
-            ${old ? `<p class="tip o4">${open ? 'Нажми на любое число — увидишь, откуда оно взялось.' : 'Непонятно, откуда взялось какое-то число? Нажми на него.'}</p>` : ''}
+            ${old && !(open && cfg.stage === 'see') ? `<p class="tip o4">${open ? 'Нажми на любое число — увидишь, откуда оно взялось.' : 'Непонятно, откуда взялось какое-то число? Нажми на него.'}</p>` : ''}
             <div class="o6">${open && step.after ? `<p class="after">${tidy(step.after)}</p>` : ''}${buttons(last)}</div>
           </div>
           <div class="pl-side"><div class="why o5" data-why aria-live="polite"></div>${side ? calcList(list) : ''}</div>

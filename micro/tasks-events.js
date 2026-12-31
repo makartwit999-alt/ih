@@ -74,7 +74,7 @@
   };
 
   task('shift', {
-    name: 'Какая линия сдвинулась', need: 5,
+    name: 'Какая линия сдвинулась', need: 5, words: true, // чисел в задаче нет
     make(r) {
       if (r.next() < 0.2) return { still: r.int(0, STILL.length - 1) };
       const g = r.pick(Object.keys(EVENTS)), s = r.pick(['D', 'S']);
@@ -123,7 +123,7 @@
     '-1,1': ['P', -1, 'Обе новости тянут цену вниз, поэтому она точно упадёт.', 'Падение спроса уменьшает количество, рост предложения — увеличивает. Кто сильнее, по условию не понять.'],
   };
   task('where', {
-    name: 'Куда сдвинется равновесие', levels: ['Одна новость', 'Две новости сразу'], need: 3,
+    name: 'Куда сдвинется равновесие', levels: ['Одна новость', 'Две новости сразу'], need: 3, words: true,
     make(r, lvl) {
       const g = r.pick(Object.keys(EVENTS)), pick = s => ({ s, i: r.int(0, EVENTS[g][s].length - 1) });
       return { g, list: lvl ? r.shuffle([pick('D'), pick('S')]) : [pick(r.pick(['D', 'S']))] };

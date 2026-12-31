@@ -158,6 +158,8 @@ summary .q::after { content: ""; width: 9px; height: 9px; margin-top: -5px; bord
 .sheet a.item:hover { background: color-mix(in srgb, var(--a) 45%, transparent); }
 .q3 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; border-top: 1px solid var(--line); padding-top: 6px; margin-top: 6px; align-content: start; }
 .q3 .item:first-child { grid-row: span 2; }
+.q3.three .item:first-child { grid-row: span 3; }
+.q3.one { grid-template-columns: minmax(0, 1fr); }
 .sheet .item .bd { margin: 4px 0 0; }
 .pen { font: 700 30px/1 var(--pen); color: var(--red); }
 .item .pen { display: inline-block; margin-left: 8px; line-height: .6; rotate: -6deg; }
@@ -656,7 +658,7 @@ summary { cursor: pointer; min-height: 44px; display: list-item; line-height: 44
   .sheet.long { margin-inline: calc(var(--side) * -1); border-inline: 0; padding-inline: var(--side); }
   .sheet.long .paper { margin-inline: calc(var(--side) * -1); }
   .result { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .yn li { flex-wrap: wrap; padding: 12px 0 16px; }
+  .sheet .yn li { flex-wrap: wrap; padding: 12px 0 16px; } /* в экзамене утверждения длинные, кнопки встают под ними */
 }
 @media (max-width: 1040px) {
   [data-back] .hello .wrap { grid-template: "seal word" auto "seal sub" auto "say say" auto "bar bar" auto "go go" auto / auto minmax(0, 1fr); padding-block: 78px 32px; column-gap: 18px; }

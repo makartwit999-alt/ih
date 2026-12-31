@@ -79,8 +79,8 @@
       }
       if (at) {
         const cx = G.count(x), nd = G.need(x);
-        $('[data-goal]').innerHTML = at === 'see' ? '<h2>Смотри, как это решается</h2><p>Нажми на любое число, и увидишь, откуда оно взялось.</p>'
-          : cx >= nd ? `<h2>${done ? 'Урок пройден' : 'Эта задача зачтена'}</h2><p>Можно решать ещё, числа не кончатся.</p>`
+        $('[data-goal]').innerHTML = at === 'see' ? `<h2>Смотри, как это решается</h2><p>${T.tasks[x.task].words ? 'Под каждым ответом написано, почему он верный, а другие нет.' : 'Нажми на любое число, и увидишь, откуда оно взялось.'}</p>`
+          : cx >= nd ? `<h2>${done ? 'Урок пройден' : 'Эта задача зачтена'}</h2><p>Можно решать ещё, примеры не кончатся.</p>`
           : `<h2>Реши ${nd > 1 ? `${nd} ${plural(nd, 'пример', 'примера', 'примеров')}` : 'задачу'} без подсказок</h2>${nd > 1 ? `<p class="tally">${boxes(cx, nd)}<span>${cx} из ${nd}</span></p>` : many ? '' : '<p>Получится — и урок пройден.</p>'}`;
         if (many) $('[data-tabs]').innerHTML = l.tasks.map((q, j) => `<a href="${link(at, j)}"${j === i ? ' aria-current="true"' : ''}>${T.tasks[q.task].name}<small>${G.count(q) >= G.need(q) ? '✓' : `${G.count(q)} из ${G.need(q)}`}</small></a>`).join('');
       }
@@ -101,7 +101,7 @@
         onSolve(info) {
           const was = G.isDone(l), low = x.lvl && info.lvl < x.lvl, counts = info.clean && !info.fixed && !low;
           G.at(l); G.solve(x, info, counts); paint();
-          if (info.fixed) return { text: `${(x.demo ? C.demo : C.mine)[2]} Теперь реши такую же с новыми числами, она пойдёт в зачёт.` };
+          if (info.fixed) return { text: `${(x.demo ? C.demo : C.mine)[2]} Теперь реши новый, он пойдёт в зачёт.` };
           if (!info.clean) return {};
           if (low) return { text: `В зачёт идёт уровень «${T.tasks[x.task].levels[x.lvl]}». Он выбирается внизу, под задачей.` };
           const c = G.count(x), n = G.need(x), rest = l.tasks.findIndex(q => G.count(q) < G.need(q));
