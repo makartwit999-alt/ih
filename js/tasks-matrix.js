@@ -109,7 +109,7 @@
 
   /* ---------- Определитель 2×2 ---------- */
   task('det2', {
-    name: 'Определитель 2×2 и есть ли обратная', levels: LV2, need: 3,
+    name: 'Определитель 2×2', levels: LV2, need: 3,
     make(r, lvl) {
       const zero = r.next() < 0.35, lo = lvl ? -9 : -4, hi = 9;
       return T.search(r, () => {
@@ -529,7 +529,7 @@
   };
 
   task('gauss', { name: 'Метод Гаусса целиком', levels: LV3, need: 1, exam: 1, make: makeSystem, build: gauss });
-  task('jordan', { name: 'Метод Гаусса–Жордана целиком', levels: LV3, need: 1, make: makeSystem, build: jordan });
+  task('jordan', { name: 'Метод Гаусса–Жордана', levels: LV3, need: 1, make: makeSystem, build: jordan });
 
   /* ---------- Кусочки метода Гаусса ---------- */
   task('fits', {
@@ -604,7 +604,7 @@
 
   /* ---------- Сколько решений ---------- */
   task('count', {
-    name: 'Одно, ни одного или бесконечно много', levels: null, need: 3,
+    name: 'Сколько решений у системы', levels: null, need: 3,
     make(r) {
       const kind = r.pick(['one', 'none', 'inf']), k = r.nz(-9, 9);
       return { kind, M: [[1, r.nz(-5, 5), r.nz(-5, 5), r.nz(-9, 9)], [0, r.nz(-4, 4), r.nz(-6, 6), r.nz(-9, 9)], [0, 0, kind === 'one' ? r.nz(-5, 5) : 0, kind === 'inf' ? 0 : kind === 'one' ? r.int(-9, 9) : k]] };
@@ -628,7 +628,7 @@
 
   /* ---------- Обратная через (A | E) ---------- */
   task('invgj', {
-    name: 'Обратная матрица через Гаусса–Жордана', levels: ['Лёгкий', 'Обычный'], need: 1,
+    name: 'Обратная тем же способом', levels: ['Лёгкий', 'Обычный'], need: 1,
     make: (r, lvl) => T.search(r, () => {
       const U = [[1, r.nz(-3, 3), r.nz(-3, 3)], [0, r.pick(lvl ? [1, -1, 2, -2] : [1, -1]), r.int(-3, 3)], [0, 0, r.pick(lvl ? [1, -1, 2, -2] : [1, -1])]];
       const L = [[1, 0, 0], [r.nz(-3, 3), 1, 0], [r.nz(-3, 3), r.nz(-2, 2), 1]];

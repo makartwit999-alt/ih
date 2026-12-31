@@ -1,11 +1,12 @@
 /* Тренажёр одной задачи. Три режима:
    watch — разбор (всё решено, у каждого числа видно, откуда оно),
    do    — решение по шагам с проверкой,
-   solo  — только условие и поля для ответа. */
+   solo  — только условие и поля для ответа, решают на бумаге.
+   На какой ступени урока он стоит, говорит cfg.stage: see — смотрим разбор, do — решаем сами. */
 (T => {
   'use strict';
   const { F, num, eq, plain, tidy } = T;
-  const MODES = { watch: 'Разбор', do: 'По шагам', solo: 'Без помощи' };
+  const MODES = { do: 'По шагам', solo: 'Только ответ' };
   const touch = () => matchMedia('(pointer: coarse)').matches;
   let uid = 0;
 
@@ -41,8 +42,10 @@
       const r = i.getBoundingClientRect(), room = innerHeight - el.offsetHeight - 24;
       if (r.bottom > room) scrollBy({ top: r.bottom - room + 60 });
     };
-    document.addEventListener('focusin', e => (e.target.matches && e.target.matches('input[data-in]') ? show(e.target) : hide()));
-    document.addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (!a || !a.matches('input[data-in]')) hide(); }, 80));
+    /* Прячем не сразу: если страница сдвинется раньше, чем закончится касание, нажатие попадёт мимо кнопки */
+    const leave = () => setTimeout(() => { const a = document.activeElement; if (!a || !a.matches('input[data-in]')) hide(); }, 120);
+    document.addEventListener('focusin', e => (e.target.matches && e.target.matches('input[data-in]') ? show(e.target) : leave()));
+    document.addEventListener('focusout', leave);
     return { hide };
   })();
   T.pad = pad;
@@ -86,10 +89,10 @@
   T.trainer = function (el, cfg) {
     const task = T.tasks[cfg.task], id = ++uid, lvl0 = cfg.lvl || 0;
     const hasFinal = !!task.build(cfg.fixed || task.make(T.rng(1), lvl0)).final;
-    const modes = cfg.plain ? ['watch'] : ['watch', 'do', ...(hasFinal ? ['solo'] : [])]; // plain — только разбор, без кнопок выбора
+    const doing = cfg.stage === 'do', modes = doing ? ['do', ...(hasFinal ? ['solo'] : [])] : ['watch'];
     let S, B, step;
 
-    const blank = o => ({ mode: 'watch', fixed: !!cfg.fixed, seed: T.seed(), lvl: lvl0, i: 0, far: 0, vals: {}, ok: [], bad: [], picked: [], solved: false, errs: 0, hints: 0, shown: 0, sel: null, msg: null, hint: {}, done: false, ...o });
+    const blank = o => ({ mode: modes[0], fixed: !doing && !!cfg.fixed, seed: T.seed(), lvl: lvl0, i: 0, far: 0, vals: {}, ok: [], bad: [], picked: [], solved: false, errs: 0, hints: 0, shown: 0, sel: null, msg: null, hint: {}, done: false, ...o });
     const save = () => cfg.save && cfg.save(S);
     const build = () => {
       try { B = task.build(S.fixed && cfg.fixed ? cfg.fixed : task.make(T.rng(S.seed), S.lvl)); }
@@ -98,10 +101,14 @@
       S.i = Math.min(S.i, B.steps.length - 1);
       step = B.steps[S.i];
     };
-    const start = o => { pad.hide(); S = blank(o); build(); draw(); save(); };
+    const start = o => {
+      pad.hide(); S = blank(o); build(); draw(); save();
+      if (el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' }); // новую задачу читают с начала
+    };
+    const seen = () => { if (S.mode === 'watch' && S.i === B.steps.length - 1 && cfg.onSeen) cfg.onSeen(); }; // разбор досмотрен
     const go = (i, see) => {
       Object.assign(S, { i, vals: {}, ok: [], bad: [], picked: [], sel: see || null, msg: null, hint: {}, solved: S.mode === 'watch' || i < S.far });
-      step = B.steps[i]; pad.hide(); draw(); save();
+      step = B.steps[i]; pad.hide(); draw(); seen(); save();
       const top = el.querySelector('.pl-top').getBoundingClientRect().top;
       if (top < 0 || top > innerHeight * 0.6) el.querySelector('.pl-top').scrollIntoView({ block: 'start' });
       if (S.mode === 'do' && !S.solved && !touch()) focusNext();
@@ -117,15 +124,14 @@
     function draw() {
       const at = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : null;
       const given = S.mode === 'solo' ? B.givenSolo || B.given : B.given;
-      const bar = cfg.plain ? '' : `
-        <div class="pl-bar">
-          <div class="seg" role="group" aria-label="Как заниматься">${modes.map(m => `<button type="button" data-mode="${m}" aria-pressed="${S.mode === m}">${MODES[m]}</button>`).join('')}</div>
-          <div class="pl-new">${task.levels ? `<label><span class="vh">Сложность</span><select id="lvl-${id}" data-lvl>${task.levels.map((t, i) => `<option value="${i}"${i === S.lvl ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
-            <button type="button" class="b2" data-act="new">Новые числа</button>${cfg.fixed && !S.fixed ? `<button type="button" class="b3" data-act="mine">${cfg.demo ? 'Числа из урока' : 'Мой вариант'}</button>` : ''}</div>
-        </div>`;
-      el.innerHTML = `${bar}
-        <div class="pl-task">${S.fixed && !cfg.plain ? `<p class="note">${cfg.from || (cfg.demo ? 'Числа из объяснения выше' : 'Числа из твоего варианта')}</p>` : ''}${tidy(S.mode === 'solo' && B.askSolo ? B.askSolo : B.ask)}${given ? `<div class="boards">${T.show(given)}</div>` : ''}</div>
-        ${S.mode === 'solo' ? solo() : steps()}`;
+      /* Главное сверху: задача и шаг. Выбор уровня и другие числа нужны редко, поэтому они внизу */
+      const how = modes.length > 1 && S.mode !== 'watch' ? `<div class="pl-bar"><div class="seg" role="group" aria-label="Как решать">${modes.map(m => `<button type="button" data-mode="${m}" aria-pressed="${S.mode === m}">${MODES[m]}</button>`).join('')}</div></div>` : '';
+      const set = doing && S.mode !== 'watch' ? `<div class="pl-set">${task.levels ? `<label><span>Уровень</span> <select id="lvl-${id}" data-lvl>${task.levels.map((t, i) => `<option value="${i}"${i === S.lvl ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}<button type="button" class="b3" data-act="new">Другие числа</button>${
+        cfg.fixed && !S.fixed ? `<button type="button" class="b3" data-act="mine">${cfg.demo ? 'Числа из урока' : 'Числа из варианта'}</button>` : ''}</div>` : '';
+      const note = cfg.plain ? '' : doing && S.mode === 'watch' ? 'Разбор этой же задачи' : S.fixed ? cfg.from || (cfg.demo ? 'Числа из объяснения' : 'Числа из твоего варианта') : '';
+      el.innerHTML = `${how}
+        <div class="pl-task">${note ? `<p class="note">${note}</p>` : ''}${tidy(S.mode === 'solo' && B.askSolo ? B.askSolo : B.ask)}${given ? `<div class="boards">${T.show(given)}</div>` : ''}</div>
+        ${S.mode === 'solo' ? solo() : steps()}${set}`;
       after();
       if (at) { const n = document.getElementById(at); if (n) n.focus({ preventScroll: true }); }
     }
@@ -168,9 +174,9 @@
     }
 
     function buttons(last) {
-      if (S.mode === 'watch') return `<div class="nav"><button type="button" class="b2" data-go="${S.i - 1}" ${S.i ? '' : 'disabled'}>Назад</button>${last
-        ? (modes.includes('do') ? '<button type="button" class="b1" data-act="try">Решить такую же</button>' : '')
-        : `<button type="button" class="b1" data-go="${S.i + 1}">Дальше</button>`}</div>`;
+      if (S.mode === 'watch') return `<div class="nav">${B.steps.length > 1 ? `<button type="button" class="b2" data-go="${S.i - 1}" ${S.i ? '' : 'disabled'}>Назад</button>` : ''}${!last ? `<button type="button" class="b1" data-go="${S.i + 1}">Дальше</button>`
+        : doing ? '<button type="button" class="b1" data-act="try">Решить другую такую же</button>'
+        : cfg.go ? `<a class="b1" href="${cfg.go}">Дальше: примеры</a><button type="button" class="b3" data-act="new">Разобрать ещё один пример</button>` : ''}</div>`;
       if (S.done) return finish();
       if (S.solved || step.go.type === 'read') return `<div class="nav">${S.i ? `<button type="button" class="b2" data-go="${S.i - 1}">Назад</button>` : ''}<button type="button" class="b1" data-act="next">${last ? 'Готово' : 'Дальше'}</button></div>`;
       const g = step.go;
@@ -180,10 +186,13 @@
     function finish() {
       const clean = !S.hints && !S.shown, note = S.note || {};
       const help = [S.hints && `подсказок: ${S.hints}`, S.shown && `показанных шагов: ${S.shown}`].filter(Boolean).join(', ');
-      return `<div class="done"><p class="big">${!clean ? 'Решено с помощью' : S.errs ? 'Решено, все ошибки исправлены' : 'Решено без единой ошибки'}</p>
-        <p>${clean ? note.text || '' : `Понадобилось ${help}. В зачёт идут решения без подсказок, поэтому реши ещё одну такую же.`}</p>
-        <div class="nav">${note.next ? `<a class="b1" href="#${note.next.id}">Дальше: ${T.esc(note.next.title)}</a>` : ''}<button type="button" class="${note.next ? 'b2' : 'b1'}" data-act="again">Ещё одну</button>${
-          task.levels && S.lvl < task.levels.length - 1 && !S.fixed ? `<button type="button" class="b2" data-act="harder">Уровень «${task.levels[S.lvl + 1]}»</button>` : ''}${S.mode === 'solo' ? '<button type="button" class="b3" data-act="solution">Посмотреть разбор</button>' : ''}</div></div>`;
+      const how = !clean ? 'Решено с помощью' : S.errs ? 'Решено, все ошибки исправлены' : 'Решено без единой ошибки';
+      const more = !note.next || S.fixed ? '' : S.mode === 'do' && hasFinal ? '<button type="button" class="b2" data-act="alone">Решить на бумаге</button>'
+        : task.levels && S.lvl < task.levels.length - 1 ? `<button type="button" class="b2" data-act="harder">Уровень «${task.levels[S.lvl + 1]}»</button>` : '';
+      return `<div class="done"><p class="big">${note.big || how}</p>
+        <p>${note.big ? `${how}. ` : ''}${clean ? note.text || '' : `Понадобилось ${help}. В зачёт идут решения без подсказок, поэтому реши ещё одну такую же.`}</p>
+        <div class="nav">${note.next ? `<a class="b1" href="#${note.next.id}">Дальше: ${T.esc(note.next.title)}</a>` : ''}<button type="button" class="${note.next ? 'b2' : 'b1'}" data-act="again">${note.next ? 'Решить ещё' : 'Следующий пример'}</button>${more}${
+          S.mode === 'solo' ? '<button type="button" class="b3" data-act="solution">Посмотреть разбор</button>' : ''}</div></div>`;
     }
 
     function calcList(list) {
@@ -231,7 +240,7 @@
     /* Число посчитали ещё до упражнения: говорим, в каком уроке этому учат */
     function taught(id) {
       const l = T.lessonById && T.lessonById[id];
-      return `<p>Посчитано раньше, ещё до этого упражнения.${l ? ` Этому учит урок <a href="#${l.id}">${T.tx(l.title)}</a>.` : ''}</p>`;
+      return `<p>Посчитано раньше, ещё до этой задачи.${l ? ` Этому учит урок <a href="#${l.id}">${T.tx(l.title)}</a>.` : ''}</p>`;
     }
     function light(key) {
       el.querySelectorAll('.sa,.sb,.sc,.sel,.cut').forEach(n => n.classList.remove('sa', 'sb', 'sc', 'sel', 'cut'));
@@ -300,7 +309,7 @@
       else if (empty.length) say('hm', 'Заполни все поля.');
       else {
         const get = k => got.get(k), good = f.accept ? f.accept(get) : !bad.length;
-        if (good) { S.done = true; report(); say('ok', 'Верно!'); cells.forEach(([k, c]) => { c.v = got.get(k); }); pad.hide(); draw(); save(); return el.querySelector('.done').scrollIntoView({ block: 'nearest' }); }
+        if (good) { S.done = true; report(); say('', ''); cells.forEach(([k, c]) => { c.v = got.get(k); }); pad.hide(); draw(); save(); return el.querySelector('.done').scrollIntoView({ block: 'nearest' }); }
         S.errs++;
         say('no', (f.wrong && f.wrong(get)) || 'Пока не сходится. Проверь знаки и вычисления.');
       }
@@ -308,24 +317,28 @@
     }
     function solved(shown) {
       S.solved = true; S.far = Math.max(S.far, S.i + 1); S.bad = []; S.sel = null; S.hint = {};
-      say(shown ? 'hm' : 'ok', step.go.type === 'fill' ? (shown ? 'Посмотри, откуда взялись числа, и иди дальше.' : 'Верно!') : '');
+      const end = S.i === B.steps.length - 1; // последний шаг: итог показываем сразу, без лишнего нажатия
+      if (end) { S.done = true; report(); }
+      say(shown ? 'hm' : 'ok', step.go.type === 'fill' ? (shown ? `Посмотри, откуда взялись числа${end ? '' : ', и иди дальше'}.${cost()}` : end ? '' : 'Верно!') : '');
       pad.hide(); draw(); save();
       const n = el.querySelector('.nav .b1');
       if (n) { n.focus({ preventScroll: true }); const r = n.getBoundingClientRect(); if (r.bottom > innerHeight) n.scrollIntoView({ block: 'nearest' }); }
     }
-    function report() { S.note = cfg.onSolve ? cfg.onSolve({ lvl: S.lvl, mode: S.mode, fixed: S.fixed, clean: !S.hints && !S.shown }) : {}; }
+    function report() { S.note = cfg.onSolve ? cfg.onSolve({ lvl: S.lvl, mode: S.mode, fixed: S.fixed, clean: !S.hints && !S.shown, errs: S.errs, help: S.hints + S.shown }) : {}; }
+    /* Чем обернётся первая помощь, говорим сразу, а не в конце */
+    const cost = () => (S.hints + S.shown === 1 && !S.fixed && !S.done ? ' <span class="more">В зачёт этот пример уже не пойдёт, но дореши его: следующий будет легче.</span>' : '');
 
     function hint() {
-      if (step.go.type !== 'fill') { S.hints++; say('hm', step.go.hint); draw(); return save(); }
+      if (step.go.type !== 'fill') { S.hints++; say('hm', step.go.hint + cost()); draw(); return save(); }
       const cells = new Map(T.asks(step)), act = document.activeElement, cur = act && act.dataset && el.contains(act) ? act.dataset.in : null;
       const key = cur && cells.has(cur) && !S.ok.includes(cur) ? cur : S.lastIn && cells.has(S.lastIn) && !S.ok.includes(S.lastIn) ? S.lastIn
         : [...cells].sort((a, b) => (a[1].ord ?? 0) - (b[1].ord ?? 0)).map(q => q[0]).find(k => !S.ok.includes(k));
       const c = cells.get(key), q = c.calc, lv = (S.hint[key] = Math.min(3, (S.hint[key] || 0) + 1));
       S.hints++; S.sel = key;
-      const at = placeOf(step, key).filter(Boolean).join(', '), pre = `<b>Подсказка${at ? ' — ' + at : ''}.</b> `, plus = lv < 3 ? ' <span class="more">Нажми ещё раз — скажу подробнее.</span>' : '';
+      const at = placeOf(step, key).filter(Boolean).join(', '), pre = `<b>Подсказка${at ? ' — ' + at : ''}.</b> `, plus = (lv < 3 ? ' <span class="more">Нажми ещё раз — скажу подробнее.</span>' : '') + cost();
       if (lv === 1) say('hm', `${pre}${q.ask}.${(c.refs || []).length ? ' Нужные клетки подсвечены.' : ''}${plus}`);
       else if (lv === 2) say('hm', `${pre}${q.from ? q.from : `${q.parts[0]} = ?`}${plus}`);
-      else say('hm', `${pre}${q.from ? `${q.from}. Ответ: ${num(c.v)}` : T.eqs(q.parts)}${how(q.more)}`);
+      else say('hm', `${pre}${q.from ? `${q.from}. Ответ: ${num(c.v)}` : T.eqs(q.parts)}${how(q.more)}${cost()}`);
       draw(); save();
       const inp = el.querySelector(`input[data-in="${key}"]`);
       if (inp) inp.focus({ preventScroll: true });
@@ -357,7 +370,7 @@
       const t = e.target.closest('button, td[data-k]');
       if (!t || !el.contains(t)) return;
       const d = t.dataset;
-      if (d.mode) return d.mode === S.mode ? null : start(d.mode === 'watch' ? { mode: 'watch', lvl: S.lvl, fixed: S.fixed, seed: S.seed } : { mode: d.mode, lvl: S.lvl, fixed: false });
+      if (d.mode) return d.mode === S.mode ? null : start({ mode: d.mode, lvl: S.lvl, fixed: false });
       if (d.go !== undefined) return go(+d.go, d.see);
       if (d.cell) {
         if (el.querySelector('.boards.picking') && t.closest('td[data-k]')) return pick(t.closest('td[data-k]'));
@@ -379,6 +392,7 @@
         case 'mine': return start({ ...next, lvl: lvl0, fixed: true });
         case 'harder': return start({ ...next, lvl: S.lvl + 1 });
         case 'try': return start({ ...next, mode: 'do' });
+        case 'alone': return start({ ...next, mode: 'solo' });
         case 'check': return check();
         case 'hint': return hint();
         case 'reveal': S.shown++; return solved(true);
@@ -410,7 +424,7 @@
     ro.observe(el);
 
     S = blank(cfg.state && modes.includes(cfg.state.mode) && (!task.levels || cfg.state.lvl < task.levels.length) ? cfg.state : {});
-    build(); draw();
+    build(); draw(); seen();
     return { state: () => S, stop: () => ro.disconnect() };
   };
 })(window.T);

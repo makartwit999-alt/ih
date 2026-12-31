@@ -34,8 +34,12 @@
         res[q.id] = { ok, blank, bad: odd.length ? odd : f.accept ? [] : bad.map(b => b[0]), why: blank ? 'Ответа нет.' : odd.length ? 'Выделенное не похоже на число.' : empty.length ? 'Заполнено не всё.' : ok ? '' : (f.wrong && f.wrong(get)) || 'Ответ не сходится.' };
       }
     }
+    /* Итог для истории попыток: что сошлось, что нет; пустые номера не считаются ошибкой */
+    const theory = () => T.theory.checklist.reduce((s, [, w], i) => s + (S.tick[i] ? w : 0), 0);
+    const report = () => { if (!S.at) S.at = Date.now(); cfg.onDone({ id: S.at, score: score(), theory: theory(), ok: PARTS.filter(q => res[q.id].ok).map(q => q.task), no: PARTS.filter(q => !res[q.id].ok && !res[q.id].blank).map(q => q.task) }); };
+    const growth = () => { const was = cfg.before(S.at || Date.now()), n = score(); return was === null ? '' : n > was ? `В прошлый раз было ${was}, стало на ${n - was} больше.` : n === was ? 'В прошлый раз было столько же.' : `В прошлый раз было ${was}.`; };
     const praise = n => (n >= 34 ? 'Отличный результат' : n >= 20 ? 'Половина баллов уже есть' : 'Видно, с чего начать');
-    const score = () => PARTS.reduce((s, q) => s + (res[q.id] && res[q.id].ok ? q.pts : 0), 0) + T.theory.checklist.reduce((s, [, w], i) => s + (S.tick[i] ? w : 0), 0);
+    const score = () => PARTS.reduce((s, q) => s + (res[q.id] && res[q.id].ok ? q.pts : 0), 0) + theory();
 
     const part = (q, given = '') => {
       const b = B[q.id], r = S.sent ? res[q.id] : null, ctx = { uid: 'e' + q.id, touch: matchMedia('(pointer: coarse)').matches, doing: true, open: false, ok: new Set(), bad: new Set(r ? r.bad : []), vals: vals(q.id) };
@@ -48,8 +52,8 @@
     function draw() {
       const lp = T.lp.given(P.lp1), g = T.system('g', P.gauss.A, P.gauss.b), t = T.tr.given(P.tr1), sum = S.sent ? score() : 0;
       el.innerHTML = `
-        ${S.sent ? `<div class="result" id="result" tabindex="-1"><p class="pen">${sum}<small>из ${MAX}</small></p><div><h2>${praise(sum)}</h2>
-          <p>Под каждым номером написано, что не сошлось. Теорию оцени по списку в первом задании: баллы за неё добавятся сюда.</p><div class="nav"><button type="button" class="b1" data-act="again">Новый вариант</button></div></div></div>` : ''}
+        ${S.sent ? `<div class="result" id="result" tabindex="-1"><p class="pen">${sum}<small>из ${MAX}</small></p><div><h2>${praise(sum)}</h2><p data-was>${growth()}</p>
+          <p>Под каждым номером написано, что не сошлось. Теорию оцени по списку в первом задании: баллы за неё добавятся сюда.</p><div class="nav"><button type="button" class="b1" data-act="again">Новый вариант</button><a class="b2" href="#progress">Все результаты</a></div></div></div>` : ''}
         <article class="sheet long"><h2>Вариант №${100 + S.seed % 900}</h2>
           <section><p><b>1.</b> (9 баллов) Обратная матрица. Условия обратимости матрицы.</p>
             ${S.sent ? `<fieldset class="tick"><legend>Отметь, что есть у тебя на листе</legend>${T.theory.checklist.map(([x, w], i) => `<label><input type="checkbox" data-tick="${i}" ${S.tick[i] ? 'checked' : ''}><span>${tx(x)}</span><b>${w}</b></label>`).join('')}<p class="note">Точных критериев в билете нет, это примерная оценка. <a href="#inv-8">Сверить с готовым ответом</a></p></fieldset>`
@@ -75,7 +79,7 @@
       else if (t.dataset.act === 'send') {
         const none = PARTS.filter(q => !Object.values(vals(q.id)).some(x => x.trim()));
         if (none.length && !sure) { sure = true; el.querySelector('[data-warn]').innerHTML = `<div class="hm">Пустые номера: ${none.map(q => q.n).join(', ')}. Нажми «Сдать работу» ещё раз, если так и нужно.</div>`; return; }
-        S.sent = true; grade(); draw(); save(); cfg.onDone(score());
+        S.sent = true; S.at = Date.now(); grade(); report(); draw(); save();
         T.pad.hide(); const r = el.querySelector('#result'); r.focus({ preventScroll: true }); scrollTo({ top: 0 });
       }
     });
@@ -83,8 +87,8 @@
     el.addEventListener('change', e => {
       const i = e.target.dataset.tick;
       if (i === undefined) return;
-      S.tick[+i] = e.target.checked; save(); cfg.onDone(score());
-      el.querySelector('.pen').innerHTML = `${score()}<small>из ${MAX}</small>`; el.querySelector('#result h2').textContent = praise(score());
+      S.tick[+i] = e.target.checked; save(); report();
+      el.querySelector('.pen').innerHTML = `${score()}<small>из ${MAX}</small>`; el.querySelector('#result h2').textContent = praise(score()); el.querySelector('[data-was]').textContent = growth();
     });
     const step = from => {
       const all = [...el.querySelectorAll('.ans-f > .paper input')], n = all[all.indexOf(from) + 1];
