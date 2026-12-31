@@ -71,13 +71,16 @@
     const got = l => { const x = T.lessonById[l]; return isDone(x) ? `<span class="pen" aria-label="Зачтено">+${x.exam}</span>` : ''; };
     const plan = [['tr-2', '4.1', 'tr-1', 'Самый короткий метод, нужны только сложение и сравнение.'], ['tr-6', '4.2', 'tr-3', 'Один и тот же круг действий с небольшими числами.'], ['gauss-5', '2', 'base-3', 'Здесь появляется главный приём. Он же понадобится в задании 3.'], ['inv-9', '1', 'inv-1', 'Один лист текста. Понять, выучить, написать по памяти.'], ['lp-7', '3.1', 'lp-1', 'Самое длинное задание, зато после Гаусса все ходы знакомы.'], ['lp-9', '3.2', 'lp-8', 'Те же ходы, что в 3.1, с другой строкой цели.']];
     let sum = 0;
+    /* Приветствие лежит в index.html и видно сразу, здесь только его слова и кнопка */
+    const passed = T.lessons.filter(isDone).length, all = T.lessons.length;
+    document.getElementById('say').textContent = !started ? 'Привет! Разберём вариант\u00a06 до последнего числа.'
+      : !passed ? 'С возвращением! Продолжим с того же места.'
+      : passed < all ? `С возвращением! ${T.plural(passed, 'Пройден', 'Пройдено', 'Пройдено')} ${passed} ${T.plural(passed, 'урок', 'урока', 'уроков')} из ${all}.`
+      : `Все ${all} ${T.plural(all, 'урок', 'урока', 'уроков')} пройдены. Осталось проверить себя!`;
+    document.getElementById('go').innerHTML = cont ? `<a class="b1" href="#${cont.id}">${started ? `Продолжить: ${tx(cont.short || cont.title)}` : 'Начать с нуля'}</a>` : '<a class="b1" href="#exam">Пробный экзамен</a>';
     page.innerHTML = `
-      <section class="hero"><div class="wrap">
-        <div class="intro"><h1>Вариант 6 с&nbsp;полного нуля</h1>
-          <p>Разобран каждый номер, и к каждому есть сколько угодно похожих. Не понимаешь, откуда взялось число, — нажми на него:</p>
-          <div class="demo"><p>Откуда взялось <b>56</b></p><p class="eq">${T.ma(2)} − ${T.mb(6)} · ${T.mc('(−9)')} = 2 + 54 = 56</p><p>${T.ma('Старое число')}, ${T.mb('множитель')} и ${T.mc('число из верхней строки')}. Те же цвета подсветятся в таблице.</p></div>
-          <div class="nav">${cont ? `<a class="b1" href="#${cont.id}">${started ? `Продолжить: ${cont.short || cont.title}` : 'Начать с нуля'}</a>` : '<a class="b1" href="#exam">Пробный экзамен</a>'}</div>
-        </div>
+      <section class="wrap tasks">
+        <div><h2>Что в варианте</h2><p class="lede">Разобран каждый номер, и к каждому есть сколько угодно похожих. Нажми на номер, чтобы начать с него.</p></div>
         <article class="sheet"><p class="pen score" aria-label="Набрано ${total()} из 40">${penRing}<span>${total()}<small> из 40</small></span></p>
           <h2>Вариант 6</h2>
           <a class="item" href="#inv-1"><p><b>1.</b> (9 баллов) Обратная матрица. Условия обратимости матрицы.</p>${got('inv-9')}</a>
@@ -89,7 +92,8 @@
             <a class="item" href="#tr-2"><p><b>4.1.</b> (4 балла) Составить план перевозок методом минимальной стоимости.</p>${got('tr-2')}</a>
             <a class="item" href="#tr-6"><p><b>4.2.</b> (9 баллов) Решить задачу методом потенциалов.</p>${got('tr-6')}</a></div>
         </article>
-      </div></section>
+        <div class="demo"><p>Не понимаешь, откуда взялось число? Нажми на него, и появится расчёт:</p><p class="eq">${T.ma(2)} − ${T.mb(6)} · ${T.mc('(−9)')} = 2 + 54 = <b>56</b></p><p>${T.ma('Старое число')}, ${T.mb('множитель')} и ${T.mc('число из верхней строки')}. Те же цвета подсветятся в таблице.</p></div>
+      </section>
       <section class="wrap topics"><h2>Все уроки по порядку</h2><p class="lede">Каждый начинается с объяснения, потом разбор с твоими числами, потом примеры. Квадратик закрасится, когда решишь нужное число примеров без подсказок.</p>
         ${T.topics.map(t => `<section class="topic" id="${t.id}"><div><h3>${t.title}</h3><p>${t.sub}${t.points ? `. ${T.plural(t.points, `${t.points} балл`, `${t.points} балла`, `${t.points} баллов`)}` : ''}</p></div>
           <ol>${t.lessons.map(l => { const all = l.tasks.reduce((s, x) => s + need(x), 0), c = l.tasks.reduce((s, x) => s + count(x), 0), d = isDone(l);
@@ -174,6 +178,7 @@
     document.body.dataset.page = l ? 'lesson' : id === 'exam' || id === 'notes' ? id : 'start';
     document.querySelectorAll('.top nav a').forEach(a => { const on = a.hash === '#' + document.body.dataset.page; if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     const head = (t, text) => `<header class="lead"><div class="wrap"><h1 tabindex="-1">${t}</h1><p>${text}</p></div></header>`;
+    if (!first) document.querySelector('.hello').classList.remove('new'); // печать ставится один раз
     if (l) lesson(l);
     else if (id === 'exam') {
       page.innerHTML = head('Пробный экзамен', 'Те же задания, другие числа. Реши на бумаге, впиши ответы и сдай работу целиком.') + '<div class="wrap exam" data-exam></div>';

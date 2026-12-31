@@ -25,7 +25,7 @@ const lib = () => {
   const wide = where => {
     const w = document.documentElement.scrollWidth;
     if (w > innerWidth) fail(`${where}: страница шире экрана, ${w} > ${innerWidth}`);
-    for (const n of $$('#page *')) {
+    for (const n of $$('.hello *, #page *')) {
       const r = n.getBoundingClientRect();
       if (r.width && (r.right > innerWidth + 1 || r.left < -1) && !n.closest('.paper, svg')) { fail(`${where}: за краем экрана «${n.textContent.trim().slice(0, 30)}» (${n.tagName}.${n.className}, ${Math.round(r.left)}…${Math.round(r.right)})`); break; }
     }
@@ -183,14 +183,24 @@ const solve = async () => {
     }
     await to('start');
   }
+  const say = $('#say').textContent, n = $$('.cell.done').length;
+  if (!n || !say.includes(` ${n} урок`)) fail(`Приветствие считает уроки неверно: «${say}», а закрашено ${n}`);
   return { bad, note: `решено ${done} задач, нажатий до ответа ${early}, на листе ${$('.score').textContent}` };
 };
 
 /* Рисунки, теория, экзамен, сохранение */
 const rest = async () => {
   const { $, $$, T, bad, fail, to, wide, clip, junk, saved, put, txt, tick } = (window.L = window.L || (0, eval)('(' + window.LIB + ')')());
+  /* Приветствие: новичку одно, вернувшемуся другое, в уроках его нет */
+  const hello = (when, say, btn, hash) => {
+    const said = $('#say').textContent, a = $('#go a');
+    if (!said.startsWith(say) || !a || !a.textContent.startsWith(btn) || a.hash !== hash) fail(`Приветствие, ${when}: «${said}», кнопка «${a && a.textContent}» ведёт на ${a && a.hash}`);
+    if (!$('.hello .seal').getBoundingClientRect().width || !$('.hello .word').getBoundingClientRect().width) fail(`Приветствие, ${when}: логотипа не видно`);
+  };
+  await to('start'); hello('первый раз', 'Привет!', 'Начать с нуля', '#' + T.lessons[0].id);
   /* Точку выбирают руками: числа, расчёт и вывод меняются вместе */
   await to('lp-1');
+  if ($('.hello').getClientRects().length) fail('Приветствие видно в уроке');
   const fig = $('[data-figure="point"]'), says = () => fig.querySelector('.out').textContent.replace(/\s+/g, ' ');
   const step = (j, n) => { for (let i = 0; i < Math.abs(n); i++) fig.querySelector(`#pt-${j}`).parentElement.querySelector(`[data-d="${n > 0 ? 1 : -1}"]`).click(); };
   const seen = (what, ...want) => want.forEach(w => { if (!says().includes(w)) fail(`Рисунок точки, ${what}: нет «${w}» в «${says()}»`); });
@@ -253,6 +263,7 @@ const rest = async () => {
     for (const q of T.exam.parts) { $(`[data-show="${q.id}"]`).click(); if (!$('[data-walk] h4')) fail(`Экзамен: разбор ${q.id} не открылся`); wide(`экзамен, разбор ${q.id}`); }
   }
   await to('start');
+  hello('после уроков', 'С возвращением! Продолжим', 'Продолжить: ', '#inv-9');
   if (!/Лучший результат: 40/.test(document.body.innerText)) fail('Главная: нет лучшего результата');
   return { bad, note: 'теория, экзамен и сохранение' };
 };
