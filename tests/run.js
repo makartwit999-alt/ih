@@ -1,14 +1,20 @@
-/* Проверка всех задач тренажёра: node tests/run.js [сколько задач на уровень] [какие задачи через запятую]
-   1) каждое показанное равенство верно; 2) ответы сверяются независимым способом;
+/* Проверка всех задач тренажёра: node tests/run.js math|micro [сколько задач на уровень] [часть]
+   Часть — «2/6» (вторая шестая доля задач) или названия задач через запятую; texts — только тексты.
+   1) каждое показанное равенство верно; 2) ответы сверяются независимым способом (math.js, micro.js);
    3) подсветка ссылается на существующие клетки; 4) верный ответ принимается, испорченный — нет;
    5) у каждого числа есть происхождение: расчёт, шаг, где оно посчитано, расчёт до упражнения или условие;
    6) верны все равенства в текстах уроков, теории и шпаргалки. */
 'use strict';
 globalThis.window = globalThis;
-const path = require('path');
-for (const f of ['core', 'spec', 'tasks-base', 'tasks-matrix', 'tasks-lp', 'tasks-transport', 'boards', 'figures', 'lessons', 'theory', 'notes']) require(path.join(__dirname, '../js', f + '.js'));
+const path = require('path'), course = process.argv[2], file = { math: 'index.html', micro: 'micro.html' }[course];
+if (!file) { console.error('Какой тренажёр: math или micro?'); process.exit(2); }
+/* Берём те же файлы и в том же порядке, что и страница; те, кому нужен браузер, пропускаем */
+const page = require('fs').readFileSync(path.join(__dirname, '..', file), 'utf8');
+for (const [, f] of page.matchAll(/<script src="([^"]+)"/g)) if (!/\/(logo|player|exam|progress|app)\.js$/.test(f)) require(path.join(__dirname, '..', f));
 const { F, eq, add, mul, sub, div, cmp, plain, txt } = T;
-const N = +process.argv[2] || 300, only = (process.argv[3] || '').split(',').filter(Boolean);
+const N = +process.argv[3] || 300, part = process.argv[4] || '', share = /^(\d+)\/(\d+)$/.exec(part), only = share ? [] : part.split(',').filter(Boolean);
+/* Какие задачи проверяет этот запуск; тексты достаются первой доле */
+const mine = Object.keys(T.tasks).filter((id, i) => (share ? i % share[2] === share[1] - 1 : !only.length || only.includes(id))), texts = share ? share[1] === '1' : !only.length || only.includes('texts');
 let checks = 0;
 const errors = [];
 const fail = (where, msg) => { if (errors.length < 25) errors.push(`${where}: ${msg}`); else throw new Error('Слишком много ошибок:\n' + errors.join('\n')); };
@@ -31,7 +37,7 @@ function evaluate(src) {
 }
 /* Найти в тексте равенства и проверить каждое */
 function equalities(where, html) {
-  if (where.startsWith('count/')) return; // там «0 = 5» показано нарочно: у системы нет решений
+  if (own.skip && own.skip(where)) return;
   const text = plain(html.replace(/<sub>.*?<\/sub>/g, '§')) // индексы у букв — не числа
     .replace(/(\d+),(\d+)/g, (_, a, b) => `(${+(a + b)}/${10 ** b.length})`);
   for (const run of text.match(/[−\d(][−\d\s+·:()/=]*=[−\d\s+·:()/=]*[\d)]/g) || []) {
@@ -58,16 +64,6 @@ function text(where, ...list) {
   }
 }
 
-/* «≤» и «≥» → «=»: в примере условие выполнено, а верный знак — тот, при котором новая переменная больше нуля */
-function sign(w, s) {
-  const { p, i, x } = s.figure, c = p.cons[i], left = c.a[0] * x[0] + c.a[1] * x[1], ok = s.go.options.map(o => o.ok);
-  if (x.some(q => q < 0) || (c.op === 'le' ? left >= c.b : left <= c.b)) fail(w, `в примере (${x}) условие не выполнено с запасом: слева ${left}, справа ${c.b}`);
-  if (ok[0] !== c.b - left > 0 || ok[1] !== left - c.b > 0) fail(w, `неверный знак: слева ${left}, справа ${c.b}`);
-  const [why] = T.nots(s.go), minus = '−' + Math.abs(c.b - left);
-  if (T.nots(s.go).length !== 1 || !plain(why[1]).includes(`= ${minus}, ведь`)) fail(w, `не объяснено, почему не подходит другой знак: ${plain(why ? why[1] : '')}`);
-  checks++;
-}
-
 function checkBuild(id, lvl, seed, b) {
   const w0 = `${id}/${lvl}/${seed}`;
   text(w0, b.ask);
@@ -77,7 +73,7 @@ function checkBuild(id, lvl, seed, b) {
     const w = `${w0} шаг ${i + 1} «${plain(s.name)}»`, keys = new Set(s.boards.flatMap(T.keysOf)), asks = T.asks(s);
     text(w, s.name, s.say, s.demo, s.rule, s.after, s.go.q, s.go.tell, s.go.hint, (s.go.options || []).flatMap(o => [o.t, o.no]), T.nots(s.go).flat());
     if (['choice', 'pick'].includes(s.go.type) && !s.go.tell) fail(w, 'не сказано, почему этот ответ верный');
-    if (s.tag === 'canon') sign(w, s);
+    if (own.step) own.step(w, s);
     s.boards.forEach(bd => bd.kind === 'lines' && bd.rows.forEach(row => row.forEach(t => typeof t === 'string' && text(w, t))));
     if (s.go.type === 'fill' && !asks.length) fail(w, 'нечего заполнять');
     if (s.go.type !== 'fill' && asks.length) fail(w, 'клетки для ввода в шаге без ввода');
@@ -128,45 +124,9 @@ function checkBuild(id, lvl, seed, b) {
 
 /* ---------- Независимые решения ---------- */
 const answer = b => Object.fromEntries(b.final.boards.flatMap(T.cellsOf).filter(([, c]) => c.ask).map(([k, c]) => [k, c.v]));
-/* ЛП: перебор всех углов многоугольника */
-function lpVertices(p) {
-  const L = [...p.cons.map(c => [c.a[0], c.a[1], c.b]), [1, 0, 0], [0, 1, 0]], ok = [];
-  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
-    const D = L[i][0] * L[j][1] - L[i][1] * L[j][0]; if (!D) continue;
-    const x = [F(L[i][2] * L[j][1] - L[i][1] * L[j][2], D), F(L[i][0] * L[j][2] - L[i][2] * L[j][0], D)];
-    if (x.every(q => q.n >= 0) && p.cons.every(c => { const s = add(mul(c.a[0], x[0]), mul(c.a[1], x[1])); return c.op === 'le' ? cmp(s, c.b) <= 0 : cmp(s, c.b) >= 0; })) ok.push(x);
-  }
-  return ok;
-}
-/* Транспортная: поток минимальной стоимости (Беллман — Форд) */
-function minCostFlow(p) {
-  const m = p.s.length, n = p.d.length, S = m + n, E = S + 1, g = [];
-  const edge = (a, b, cap, c) => { g.push([a, b, cap, c], [b, a, 0, -c]); };
-  p.s.forEach((x, i) => edge(S, i, x, 0)); p.d.forEach((x, j) => edge(m + j, E, x, 0));
-  p.cost.forEach((row, i) => row.forEach((c, j) => edge(i, m + j, 1e9, c)));
-  let cost = 0;
-  for (;;) {
-    const dist = Array(E + 1).fill(Infinity), from = Array(E + 1).fill(-1); dist[S] = 0;
-    for (let k = 0; k <= E; k++) g.forEach(([a, b, cap, c], i) => { if (cap > 0 && dist[a] + c < dist[b]) { dist[b] = dist[a] + c; from[b] = i; } });
-    if (dist[E] === Infinity) return cost;
-    let f = Infinity;
-    for (let at = E; at !== S; at = g[from[at]][0]) f = Math.min(f, g[from[at]][2]);
-    for (let at = E; at !== S; at = g[from[at]][0]) { g[from[at]][2] -= f; g[from[at] ^ 1][2] += f; }
-    cost += f * dist[E];
-  }
-}
-const independent = {
-  gauss: (p, b) => { const x = T.solve3(p), a = answer(b); return x.every((q, i) => eq(q, a[`f:${i}:0`])); },
-  det3: (p, b) => { const [[a, q, c], [d, e, f], [g, h, i]] = p.M; return eq(answer(b)['f:0:0'], a * e * i + q * f * g + c * d * h - c * e * g - q * d * i - a * f * h); },
-  inv: (p, b) => { const a = answer(b), n = p.M.length; return p.M.every((row, i) => row.every((_, j) => eq(T.sum(row.map((x, k) => mul(x, a[`f:${k}:${j}`]))), i === j ? 1 : 0))) && n > 1; },
-  lp1: (p, b) => { const a = answer(b); return lpVertices(p).some(x => eq(x[0], a['f:0:0']) && eq(x[1], a['f:1:0'])); },
-  lp2: (p, b) => { const a = answer(b), best = lpVertices(p).map(x => add(mul(p.c[0], x[0]), mul(p.c[1], x[1]))).reduce((m, z) => (cmp(z, m) > 0 ? z : m)); return eq(best, a['f:2:0']); },
-  tr2: (p, b) => minCostFlow(p) === answer(b)['q:0:0'].n,
-};
-Object.assign(independent, { jordan: independent.gauss, inv2: independent.inv, inv3: independent.inv, invgj: independent.inv });
-
-for (const [id, t] of Object.entries(T.tasks)) {
-  if (only.length && !only.includes(id)) continue;
+const own = require(`./${course}.js`)({ answer, fail, checkBuild, count: () => { checks++; } }), independent = own.independent;
+for (const id of mine) {
+  const t = T.tasks[id];
   const L = t.levels ? t.levels.length : 1, count = {};
   for (let lvl = 0; lvl < L; lvl++) for (let i = 0; i < N; i++) {
     const seed = i * 7919 + lvl * 13 + 1, p = t.make(T.rng(seed), lvl), b = t.build(p);
@@ -177,20 +137,11 @@ for (const [id, t] of Object.entries(T.tasks)) {
   console.log(`${id.padEnd(9)} уровней ${L}, шагов ${Object.keys(count).join('/')}`);
 }
 
-/* Вариант 6 — те же ответы, что получены вручную */
-const V = T.variant6 || { gauss: { A: [[1, -2, 3], [6, -9, 9], [2, -4, 3]], b: [-9, 2, 5] }, lp: { c: [1, 2], cons: [{ a: [2, 3], op: 'le', b: 8 }, { a: [3, 5], op: 'ge', b: 4 }] }, tr: { s: [3, 3, 4], d: [2, 2, 6], cost: [[7, 3, 9], [1, 6, 2], [7, 6, 8]] } };
-const want = (id, p, list) => { const b = T.tasks[id].build(p); checkBuild(id, 'вариант 6', 0, b); const a = Object.values(answer(b)).map(txt).join(' '); if (a !== list) fail('вариант 6 ' + id, `получили ${a}, ждали ${list}`); };
-want('gauss', V.gauss, '16/3 −13/3 −23/3');
-want('jordan', V.gauss, '16/3 −13/3 −23/3');
-want('lp1', V.lp, '0 4/5 28/5 0');
-want('lp2', V.lp, '0 8/3 16/3');
-want('tr1', V.tr, '0 2 1 2 0 1 0 0 4 51');
-want('tr2', V.tr, '1 2 0 1 0 2 0 0 4 50');
-
 /* Тексты уроков, теории и шпаргалки: равенства и вложенность тегов */
-if (!only.length || only.includes('texts')) {
+if (own.last) own.last(mine);
+if (texts) {
   const was = checks, blocks = html => (html.match(/<(p|li|dd)\b[^>]*>.*?<\/\1>/gs) || []).map(q => q.replace(/<sup[^>]*>.*?<\/sup>/g, '§')) // степени и «−1» у обратной — не числа
-    .filter(q => !/Так не бывает/.test(q)); // «0 = 5» показано нарочно
+    .filter(q => !own.odd || !own.odd(q));
   for (const l of T.lessons) text(`урок ${l.id}`, blocks(l.body()));
   text('шпаргалка', blocks(T.notes()));
   console.log(`тексты: уроков ${T.lessons.length}, равенств ${checks - was}`);

@@ -60,14 +60,16 @@ window.T = window.T || {};
   /* ---------- Запись чисел ---------- */
   const fr = (n, d) => `<span class="fr" role="img" aria-label="${n}/${d}"><span>${n}</span><span>${d}</span></span>`;
   const raw = (n, d) => (n < 0 ? '−' : '') + (d === 1 ? Math.abs(n) : fr(Math.abs(n), d));
-  const num = x => { x = F(x); return raw(x.n, x.d); };
+  /* Предмет может попросить писать дроби через запятую (T.comma): 1/2 → 0,5. Бесконечные дроби, вроде 1/3, остаются «этажами» */
+  const dec = x => `${x.n < 0 ? '−' : ''}${String(Math.abs(x.n) / x.d).replace('.', ',')}`, short = x => T.comma && x.d > 1 && 1000 % x.d === 0;
+  const num = x => { x = F(x); return short(x) ? dec(x) : raw(x.n, x.d); };
   const par = x => (F(x).n < 0 ? `(${num(x)})` : num(x));
   /* 8/3 → «≈ 2,67», 4/5 → «= 0,8» */
   const approx = x => {
     const q = val(x), r = Math.round(q * 100) / 100;
     return (Math.abs(q - r) < 1e-9 ? '= ' : '≈ ') + String(Math.abs(r)).replace('.', ',').replace(/^/, r < 0 ? '−' : '');
   };
-  const txt = x => { x = F(x); return (x.n < 0 ? '−' : '') + Math.abs(x.n) + (x.d === 1 ? '' : '/' + x.d); };
+  const txt = x => { x = F(x); return short(x) ? dec(x) : (x.n < 0 ? '−' : '') + Math.abs(x.n) + (x.d === 1 ? '' : '/' + x.d); };
   const plain = h => String(h)
     .replace(/<span class="fr"[^>]*><span>(\d+)<\/span><span>(\d+)<\/span><\/span>/g, '$1/$2')
     .replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\u2060/g, '');

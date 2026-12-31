@@ -1,10 +1,10 @@
 /* Страницы и переходы: путь по темам, урок из трёх ступеней, прогресс, экзамен, шпаргалка */
 (T => {
   'use strict';
-  const { tx, plural } = T, G = T.progress, page = document.getElementById('page'), put = (id, html) => { document.getElementById(id).innerHTML = html; };
+  const { tx, plural, course: C } = T, G = T.progress, page = document.getElementById('page'), put = (id, html) => { document.getElementById(id).innerHTML = html; };
   const name = l => tx(l.title), brief = l => tx(l.short || l.title), ofTopic = t => t.lessons.map(l => T.lessonById[l.id]);
   const balls = n => plural(n, `${n} балл`, `${n} балла`, `${n} баллов`), lessons = n => plural(n, `${n} урок`, `${n} урока`, `${n} уроков`);
-  const FULL = 40;
+  const FULL = C.full;
 
   /* Полоска из клеток: одна клетка — один урок, один пример или один балл */
   const strip = groups => `<span class="strip" aria-hidden="true">${groups.map(g => `<span style="flex-grow:${g.length}">${g.map(c => `<i class="${c}"></i>`).join('')}</span>`).join('')}</span>`;
@@ -16,7 +16,7 @@
   const opened = new Set(); // раскрытые темы
   function hello() {
     const n = T.lessons.length, done = G.passed(), sum = G.total();
-    put('say', !G.begun() ? 'Привет! Разберём вариант&nbsp;6 до последнего числа.'
+    put('say', !G.begun() ? C.hello
       : !done ? 'С возвращением! Продолжим с того же места.'
       : done < n ? `С возвращением! ${plural(done, 'Пройден', 'Пройдено', 'Пройдено')} ${lessons(done)} из&nbsp;${n}${sum ? `, это уже ${balls(sum)} из&nbsp;${FULL}` : ''}.`
       : `${plural(n, 'Пройден', 'Пройдены', 'Пройдены')} все ${lessons(n)}. Осталось проверить себя!`);
@@ -25,7 +25,7 @@
   }
   const how = () => `<section class="wrap how"><h2>Как здесь учиться</h2><ol>${[
     ['Объяснение', 'Простыми словами, что это и зачем.'],
-    ['Разбор', 'Твой вариант по шагам. Нажми на любое число, и увидишь, откуда оно.'],
+    ['Разбор', C.walk],
     ['Примеры', 'Решаешь, а тренажёр проверяет каждый шаг. Получилось без подсказок — урок пройден.'],
   ].map(([t, x], i) => `<li><span class="cell">${i + 1}</span><div><h3>${t}</h3><p>${x}</p></div></li>`).join('')}</ol></section>`;
   function home() {
@@ -43,10 +43,10 @@
     };
     page.innerHTML = `${G.begun() ? '' : how()}
       <section class="wrap road"><div class="road-h"><h2>Путь к экзамену</h2>
-          <p class="lede">${G.passed() === T.lessons.length ? 'Всё закрашено. Любой урок можно открыть и порешать ещё.' : fast ? 'Сначала темы, где баллы даются быстрее. Транспортная задача и метод Гаусса — это уже 19 из 40.' : 'Иди сверху вниз. Квадратик закрасится, когда урок пройден.'}</p>
+          <p class="lede">${G.passed() === T.lessons.length ? 'Всё закрашено. Любой урок можно открыть и порешать ещё.' : fast ? C.fast.say : 'Иди сверху вниз. Квадратик закрасится, когда урок пройден.'}</p>
           ${G.passed() === T.lessons.length ? '' : `<div class="seg" role="group" aria-label="В каком порядке учиться">${['По порядку', 'Мало времени'].map((t, i) => `<button type="button" data-fast="${i}" aria-pressed="${!!i === fast}">${t}</button>`).join('')}</div>`}</div>
         <ol class="stops">${G.topics().map(topic).join('')}
-          <li class="${!cur ? 'cur' : ''}"><span class="cell${!cur ? ' now' : ''}" aria-hidden="true"></span><a class="last" href="#exam"><span><h3>Пробный экзамен</h3><span class="sub">${P.exams ? `Лучший результат: ${P.best} из ${FULL}` : 'Такой же вариант с другими числами'}</span></span></a></li></ol>
+          <li class="${!cur ? 'cur' : ''}"><span class="cell${!cur ? ' now' : ''}" aria-hidden="true"></span><a class="last" href="#exam"><span><h3>Пробный экзамен</h3><span class="sub">${P.exams ? `Лучший результат: ${P.best} из ${FULL}` : C.other}</span></span></a></li></ol>
       </section>`;
   }
 
@@ -88,12 +88,12 @@
       $('[data-end]').innerHTML = `${l.kind === 'answer' ? `<a class="b1" href="#${nx.id}" data-read>Дальше: ${T.esc(nx.title)}</a>` : !x ? go : !at ? `<a class="b1" href="${link('see')}">Дальше: разбор</a>` : at === 'see' ? (read(G.keyOf(x)) ? '' : `<a class="b3" href="${link('do')}">Сразу к примерам</a>`) : go}<a class="b3" href="#${t.id}">Все уроки</a>`;
     };
     paint();
-    page.querySelectorAll('[data-figure]').forEach(f => T.figures[f.dataset.figure](f, { p: T.variant6.lp, slider: true, pt: [1, 2], move: true }));
+    page.querySelectorAll('[data-figure]').forEach(f => T.figures[f.dataset.figure](f, C.figure || {}));
     T.drawPaths(page);
-    T.theory.bindAnswer(page);
+    if (C.bind) C.bind(page);
     if (l.kind === 'answer') page.querySelector('[data-read]').addEventListener('click', () => { G.pass(l.id); });
     const qz = page.querySelector('[data-quiz]');
-    if (qz) T.theory.quiz(qz, { onDone: ok => { G.at(l); if (ok) { G.pass(l.id); G.pass('inv-8'); } paint(); G.save(); return ok ? { next: next() } : null; } });
+    if (qz) T.quiz(qz, { ...T.theory.quiz, onDone: ok => { G.at(l); if (ok) { G.pass(l.id); (l.also || []).forEach(G.pass); } paint(); G.save(); return ok ? { next: next() } : null; } });
 
     if (at) {
       const key = `${l.id}/${i}${at === 'see' ? '/see' : ''}`, W = G.W;
@@ -102,7 +102,7 @@
         onSolve(info) {
           const was = G.isDone(l), low = x.lvl && info.lvl < x.lvl, counts = info.clean && !info.fixed && !low;
           G.at(l); G.solve(x, info, counts); paint();
-          if (info.fixed) return { text: `Это были числа из ${x.demo ? 'объяснения' : 'твоего варианта'}. Теперь реши такую же с новыми числами, она пойдёт в зачёт.` };
+          if (info.fixed) return { text: `${(x.demo ? C.demo : C.mine)[2]} Теперь реши такую же с новыми числами, она пойдёт в зачёт.` };
           if (!info.clean) return {};
           if (low) return { text: `В зачёт идёт уровень «${T.tasks[x.task].levels[x.lvl]}». Он выбирается внизу, под задачей.` };
           const c = G.count(x), n = G.need(x), rest = l.tasks.findIndex(q => G.count(q) < G.need(q));
@@ -119,24 +119,16 @@
   }
 
   /* ---------- Прогресс ---------- */
-  const JOBS = [['1', 9, 'inv-1', 'inv-9'], ['2', 6, 'gauss-1', 'gauss-5'], ['3.1', 6, 'lp-1', 'lp-7'], ['3.2', 6, 'lp-1', 'lp-9'], ['4.1', 4, 'tr-1', 'tr-2'], ['4.2', 9, 'tr-1', 'tr-6']]; // номер, баллы, первый и последний урок
   const penRing = '<svg viewBox="0 0 120 74" aria-hidden="true"><path d="M61 6C28 5 5 19 6 39c1 19 26 30 57 29 30-1 52-14 51-34C113 15 88 3 52 9"/></svg>';
   const MONTH = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'], date = d => `${d.getDate()} ${MONTH[d.getMonth()]}`;
   /* Билет с красными отметками: что уже решается, а до чего сколько уроков осталось */
   function ticket() {
-    const V = T.variant6, sum = G.total();
-    const job = Object.fromEntries(JOBS.map(([n, pts, a, b]) => {
+    const job = Object.fromEntries(C.jobs.map(([n, pts, a, b]) => {
       const last = T.lessonById[b], rest = T.lessons.slice(T.lessonById[a].i, last.i + 1).filter(l => !G.isDone(l)), ok = G.isDone(last);
       return [n, [G.place(ok ? last : rest[0]), ok ? `<span class="pen" role="img" aria-label="Засчитано ${balls(pts)}">+${pts}</span>` : `<small>${rest.length === 1 ? 'остался' : 'осталось'} ${lessons(rest.length)}</small>`, ok]];
     }));
     const item = (n, text, extra = '') => `<a class="item" href="${job[n][0]}"><p><b>${n}.</b> ${text}${job[n][2] ? ` ${job[n][1]}` : ''}</p>${extra}${job[n][2] ? '' : job[n][1]}</a>`, head = (n, text, bd) => `<div class="item"><p><b>${n}.</b> ${text}</p>${bd}</div>`;
-    return `<article class="sheet"><p class="pen score">${penRing}<span>${sum}<small> из ${FULL}</small></span></p><h2>Вариант 6</h2>
-      ${item('1', '(9 баллов) Обратная матрица. Условия обратимости матрицы.')}
-      ${item('2', '(6 баллов) Решить методом Гаусса (или Гаусса–Жордана).', T.show([T.system('h1', V.gauss.A, V.gauss.b)]))}
-      <div class="q3">${head('3', 'Задача линейного программирования имеет следующий вид', T.show([T.lp.given(V.lp, 'h2')]))}
-        ${item('3.1', '(6 баллов) Найти опорное решение методом искусственного базиса.')}${item('3.2', '(6 баллов) Решить задачу симплекс-методом.')}</div>
-      <div class="q3">${head('4', 'Транспортная задача задана следующей таблицей', T.show([T.tr.given(V.tr)]))}
-        ${item('4.1', '(4 балла) Составить план перевозок методом минимальной стоимости.')}${item('4.2', '(9 баллов) Решить задачу методом потенциалов.')}</div></article>`;
+    return `<article class="sheet"><p class="pen score">${penRing}<span>${G.total()}<small> из ${FULL}</small></span></p>${C.ticket({ item, head })}</article>`;
   }
   /* Четыре последние недели: сколько задач решено в каждый день */
   function calendar() {
@@ -153,12 +145,12 @@
     const nums = Object.fromEntries(T.exam.parts.map(q => [q.task, q.n]));
     page.innerHTML = `
       <header class="lead"><div class="wrap"><h1 tabindex="-1">Прогресс</h1>
-        <dl class="bars"><div><dt>Уроки</dt><dd>${done} из ${n}</dd><dd>${lessonStrip()}</dd></div><div><dt>Баллы</dt><dd>${sum} из ${FULL}</dd><dd>${strip(JOBS.map(([, pts, , b]) => Array(pts).fill(G.isDone(T.lessonById[b]) ? 'on' : '')))}</dd></div></dl>
+        <dl class="bars"><div><dt>Уроки</dt><dd>${done} из ${n}</dd><dd>${lessonStrip()}</dd></div><div><dt>Баллы</dt><dd>${sum} из ${FULL}</dd><dd>${strip(C.jobs.map(([, pts, , b]) => Array(pts).fill(G.isDone(T.lessonById[b]) ? 'on' : '')))}</dd></div></dl>
         <div class="nav">${goOn()}</div></div></header>
       <section class="wrap tasks"><div><h2>Что ты уже решишь на&nbsp;экзамене</h2><p class="lede">Красная отметка появляется, когда такое же задание решено без подсказок. Нажми на номер, чтобы продолжить с него.</p></div>${ticket()}</section>
       <div class="wrap track">
         <section><h2>Что повторить</h2>${again.length ? `<ul class="again">${again.map(q => `<li><a href="#${q.l.id}-do${q.l.tasks.length > 1 ? `-${q.i + 1}` : ''}">${name(q.l)}</a><small>${why(q.r)}</small></li>`).join('')}</ul>` : '<p class="lede">Пока нечего. Сюда попадёт пройденный урок, если в нём снова понадобится подсказка или не выйдет задание на пробном экзамене.</p>'}</section>
-        <section><h2>Пробные экзамены</h2>${tries.length ? `<ol class="exams">${tries.map(r => { const ok = String(r.ok || '').split(' ').filter(k => nums[k]).map(k => nums[k]); return `<li><span>${date(new Date(r.id))}</span><b>${r.s} из ${FULL}</b>${strip([Array.from({ length: FULL }, (_, i) => (i < r.s ? 'on' : ''))])}<small>${ok.length ? `верно: ${ok.join(', ')}` : 'задачи пока не сошлись'}${r.th ? `, теория ${r.th} из 9` : ''}</small></li>`; }).join('')}</ol>` : `<p class="lede">${P.exams ? `Лучший результат: ${P.best} из ${FULL}. Следующие попытки появятся здесь.` : 'Ещё не было. Здесь будет видно, как растёт результат от попытки к попытке.'}</p>`}<a class="b2" href="#exam">${P.exams ? 'Новый вариант' : 'Попробовать'}</a></section>
+        <section><h2>Пробные экзамены</h2>${tries.length ? `<ol class="exams">${tries.map(r => { const ok = String(r.ok || '').split(' ').filter(k => nums[k]).map(k => nums[k]); return `<li><span>${date(new Date(r.id))}</span><b>${r.s} из ${FULL}</b>${strip([Array.from({ length: FULL }, (_, i) => (i < r.s ? 'on' : ''))])}<small>${ok.length ? `верно: ${ok.join(', ')}` : 'задачи пока не сошлись'}${r.th ? `, теория ${r.th} из ${C.theory}` : ''}</small></li>`; }).join('')}</ol>` : `<p class="lede">${P.exams ? `Лучший результат: ${P.best} из ${FULL}. Следующие попытки появятся здесь.` : 'Ещё не было. Здесь будет видно, как растёт результат от попытки к попытке.'}</p>`}<a class="b2" href="#exam">${P.exams ? 'Новый вариант' : 'Попробовать'}</a></section>
         <section><h2>Дни занятий</h2>${calendar()}<p class="lede">Число — сколько задач решено за день.${ex ? ` Всего без подсказок: ${ex}.` : ''}</p></section>
       </div>`;
   }

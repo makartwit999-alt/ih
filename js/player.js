@@ -13,8 +13,8 @@
   /* ---------- Экранная клавиатура для телефона: на обычной нет минуса и дроби рядом ---------- */
   const pad = (() => {
     let el, input;
-    const keys = ['1', '2', '3', '−', '⌫', '4', '5', '6', '/', '→', '7', '8', '9', '0', '✓'];
-    const names = { '⌫': 'Стереть', '→': 'Следующая клетка', '✓': 'Проверить', '−': 'Минус', '/': 'Дробная черта' };
+    const keys = ['1', '2', '3', '−', '⌫', '4', '5', '6', T.comma ? ',' : '/', '→', '7', '8', '9', '0', '✓'];
+    const names = { '⌫': 'Стереть', '→': 'Следующая клетка', '✓': 'Проверить', '−': 'Минус', '/': 'Дробная черта', ',': 'Запятая' };
     const type = () => input.dispatchEvent(new Event('input', { bubbles: true }));
     const press = k => {
       if (!input || !input.isConnected) return hide();
@@ -127,8 +127,8 @@
       /* Главное сверху: задача и шаг. Выбор уровня и другие числа нужны редко, поэтому они внизу */
       const how = modes.length > 1 && S.mode !== 'watch' ? `<div class="pl-bar"><div class="seg" role="group" aria-label="Как решать">${modes.map(m => `<button type="button" data-mode="${m}" aria-pressed="${S.mode === m}">${MODES[m]}</button>`).join('')}</div></div>` : '';
       const set = doing && S.mode !== 'watch' ? `<div class="pl-set">${task.levels ? `<label><span>Уровень</span> <select id="lvl-${id}" data-lvl>${task.levels.map((t, i) => `<option value="${i}"${i === S.lvl ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}<button type="button" class="b3" data-act="new">Другие числа</button>${
-        cfg.fixed && !S.fixed ? `<button type="button" class="b3" data-act="mine">${cfg.demo ? 'Числа из урока' : 'Числа из варианта'}</button>` : ''}</div>` : '';
-      const note = cfg.plain ? '' : doing && S.mode === 'watch' ? 'Разбор этой же задачи' : S.fixed ? cfg.from || (cfg.demo ? 'Числа из объяснения' : 'Числа из твоего варианта') : '';
+        cfg.fixed && !S.fixed ? `<button type="button" class="b3" data-act="mine">${(cfg.demo ? T.course.demo : T.course.mine)[1]}</button>` : ''}</div>` : '';
+      const note = cfg.plain ? '' : doing && S.mode === 'watch' ? 'Разбор этой же задачи' : S.fixed ? cfg.from || (cfg.demo ? T.course.demo : T.course.mine)[0] : '';
       el.innerHTML = `${how}
         <div class="pl-task">${note ? `<p class="note">${note}</p>` : ''}${tidy(S.mode === 'solo' && B.askSolo ? B.askSolo : B.ask)}${given ? `<div class="boards">${T.show(given)}</div>` : ''}</div>
         ${S.mode === 'solo' ? solo() : steps()}${set}`;
@@ -210,7 +210,7 @@
     function solo() {
       const f = B.final;
       return `<div class="pl-top"></div><h4>Твой ответ</h4>
-        <div class="say"><p>Реши на бумаге и впиши ответ. Дробь пиши через черту: 16/3.${f.note ? ' ' + tidy(f.note) : ''}</p></div>
+        <div class="say"><p>Реши на бумаге и впиши ответ. ${T.course.write}${f.note ? ' ' + tidy(f.note) : ''}</p></div>
         <div class="paper"><div class="boards">${f.boards.map(b => T.renderBoard(b, ctx())).join('')}</div></div>
         <div class="msg" role="status">${told()}</div>
         ${S.done ? finish() : `<div class="nav"><button type="button" class="b1" data-act="check">Проверить</button><button type="button" class="b3" data-act="solution">Показать разбор</button></div>`}`;
@@ -280,7 +280,7 @@
     function diagnose(c, p) {
       const w = `Вписано ${num(p.v)}. `;
       if (c.low && eq(p.v, c.v)) return 'Значение то же, но эту дробь можно сократить ещё.';
-      if (p.dec && Math.abs(T.val(p.v) - T.val(c.v)) < 0.02) return 'Почти, но это округление. Нужна точная дробь: пиши через черту, например 16/3.';
+      if (p.dec && Math.abs(T.val(p.v) - T.val(c.v)) < 0.02) return T.course.round;
       const t = c.calc && c.calc.traps.find(q => eq(q[0], p.v));
       if (t) return w + t[1];
       if (eq(p.v, T.neg(c.v))) return w + 'Число верное, а знак — нет.';
@@ -295,7 +295,7 @@
       S.ok = cells.map(q => q[0]).filter(k => !wrong.has(k) && !empty.includes(k));
       S.bad = [...wrong];
       if (!wrong.size && !empty.length) return solved();
-      if (odd.length) say('no', 'Не получается прочитать выделенное. Пиши число так: 5, −5 или 5/3.');
+      if (odd.length) say('no', T.course.odd);
       else if (bad.length) { S.errs++; S.sel = bad[0][0]; say('no', diagnose(bad[0][1], bad[0][2]) + (bad.length > 1 ? ` И ещё неверных клеток: ${bad.length - 1}.` : '')); }
       else { S.sel = null; say('hm', S.ok.length ? `Пока всё верно. Осталось клеток: ${empty.length}.` : 'Впиши числа в пустые клетки.'); }
       draw(); save();
@@ -305,7 +305,7 @@
     function checkSolo() {
       const f = B.final, cells = f.boards.flatMap(T.cellsOf).filter(([, c]) => c.ask), { got, bad, empty, odd } = read(cells);
       S.bad = odd.slice();
-      if (odd.length) say('no', 'Не получается прочитать выделенное. Пиши число так: 5, −5 или 5/3.');
+      if (odd.length) say('no', T.course.odd);
       else if (empty.length) say('hm', 'Заполни все поля.');
       else {
         const get = k => got.get(k), good = f.accept ? f.accept(get) : !bad.length;
