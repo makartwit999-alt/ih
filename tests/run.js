@@ -3,13 +3,14 @@
    1) каждое показанное равенство верно; 2) ответы сверяются независимым способом (math.js, micro.js);
    3) подсветка ссылается на существующие клетки; 4) верный ответ принимается, испорченный — нет;
    5) у каждого числа есть происхождение: расчёт, шаг, где оно посчитано, расчёт до упражнения или условие;
-   6) верны все равенства в текстах уроков, теории и шпаргалки. */
+   6) верны все равенства в текстах уроков, теории и шпаргалки; 7) ссылки ведут на настоящие уроки,
+   баллы сходятся, пробный экзамен собирается с любыми числами; 8) страницы тренажёров не разошлись. */
 'use strict';
 globalThis.window = globalThis;
-const path = require('path'), course = process.argv[2], file = { math: 'index.html', micro: 'micro.html' }[course];
+const fs = require('fs'), path = require('path'), course = process.argv[2], file = { math: 'index.html', micro: 'micro.html' }[course];
 if (!file) { console.error('Какой тренажёр: math или micro?'); process.exit(2); }
 /* Берём те же файлы и в том же порядке, что и страница; те, кому нужен браузер, пропускаем */
-const page = require('fs').readFileSync(path.join(__dirname, '..', file), 'utf8');
+const page = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 for (const [, f] of page.matchAll(/<script src="([^"]+)"/g)) if (!/\/(logo|player|exam|progress|app)\.js$/.test(f)) require(path.join(__dirname, '..', f));
 const { F, eq, add, mul, sub, div, cmp, plain, txt } = T;
 const N = +process.argv[3] || 300, part = process.argv[4] || '', share = /^(\d+)\/(\d+)$/.exec(part), only = share ? [] : part.split(',').filter(Boolean);
@@ -19,8 +20,11 @@ let checks = 0;
 const errors = [];
 const fail = (where, msg) => { if (errors.length < 25) errors.push(`${where}: ${msg}`); else throw new Error('Слишком много ошибок:\n' + errors.join('\n')); };
 
-/* Вычислить «8 − 3 · 4/5», «28/5 : 3/5», «6 − (−7 + 3)» точными дробями */
+/* 0,5 → (5/10) */
+const whole = s => s.replace(/(\d+),(\d+)/g, (_, a, b) => `(${+(a + b)}/${10 ** b.length})`);
+/* Вычислить «8 − 3 · 4/5», «28/5 : 3/5», «6 − (−7 + 3)», «−2 · 0,5» точными дробями */
 function evaluate(src) {
+  src = whole(src);
   const tok = src.replace(/−/g, '-').match(/\d+\/\d+|\d+|[-+·:()]/g) || [];
   if (tok.join('') !== src.replace(/−/g, '-').replace(/\s/g, '')) return null;
   let i = 0;
@@ -38,9 +42,10 @@ function evaluate(src) {
 /* Найти в тексте равенства и проверить каждое */
 function equalities(where, html) {
   if (own.skip && own.skip(where)) return;
-  const text = plain(html.replace(/<sub>.*?<\/sub>/g, '§')) // индексы у букв — не числа
-    .replace(/(\d+),(\d+)/g, (_, a, b) => `(${+(a + b)}/${10 ** b.length})`);
-  for (const run of text.match(/[−\d(][−\d\s+·:()/=]*=[−\d\s+·:()/=]*[\d)]/g) || []) {
+  const text = whole(plain(html.replace(/<sub>.*?<\/sub>/g, '§'))); // индексы у букв — не числа
+  for (const m of text.matchAll(/[−\d(][−\d\s+·:()/=]*=[−\d\s+·:()/=]*[\d)]/g)) {
+    const run = m[0];
+    if (/^[A-Za-z]/.test(text.slice(m.index + run.length)) || (run[0] === '−' && /[A-Za-z§)]\s*$/.test(text.slice(0, m.index)))) continue; // «245 = 7P» — уравнение, а не равенство чисел
     const sides = run.replace(/(\d): (?=[−\d(])/g, '$1 ; ').split(';').pop().split('=').map(evaluate);
     if (sides.length < 2 || sides.some(x => x === null)) continue;
     checks++;
@@ -144,6 +149,47 @@ if (texts) {
     .filter(q => !own.odd || !own.odd(q));
   for (const l of T.lessons) text(`урок ${l.id}`, blocks(l.body()));
   text('шпаргалка', blocks(T.notes()));
+
+  const C = T.course, X = C.exam, sum = (list, f) => list.reduce((s, q) => s + f(q), 0), real = id => T.lessonById[id], said = (where, ...list) => text(where, list.flat().filter(Boolean).map(s => T.tx(s)));
+  /* Числа, с которых начинаются разборы: каждая такая задача решается и сходится с независимым решением */
+  for (const l of T.lessons) for (const x of l.tasks) if (x.fixed) {
+    const b = T.tasks[x.task].build(x.fixed);
+    checkBuild(x.task, `урок ${l.id}`, 0, b);
+    if (independent[x.task] && !independent[x.task](x.fixed, b)) fail(`урок ${l.id}`, 'ответ не совпал с независимым решением');
+  }
+  /* Теория: у вопроса с выбором один верный ответ, у остальных сказано, почему они не подходят */
+  for (const q of T.theory.quiz.list) {
+    said('вопрос по теории', q.q, q.tell, (q.options || []).flatMap(o => (o.ok ? [o.t] : [o.no])), q.lines, (q.items || []).flatMap(o => (o[1] ? [o[0], o[2]] : [o[2]]))); // в неверных вариантах равенства и должны быть неверными
+    if (q.type === 'one' && (q.options.filter(o => o.ok).length !== 1 || q.options.some(o => !o.ok && !o.no))) fail('вопрос по теории', plain(q.q));
+  }
+  /* Билет и экзамен: баллы в сумме дают полный балл, уроки существуют */
+  if (sum(C.jobs, q => q[1]) !== C.full) fail('билет', 'баллы не сходятся');
+  for (const [n, pts, a, b] of C.jobs) if (!real(a) || !real(b) || real(a).i > real(b).i || real(b).exam !== pts) fail('билет', `номер ${n}: не тот урок или баллы`);
+  if (sum(X.parts, q => q.pts) + C.theory !== C.full) fail('экзамен', 'баллы не сходятся');
+  for (const q of X.parts) if (!real(q.lesson) || !T.tasks[q.task] || real(q.lesson).exam !== q.pts) fail('экзамен', `номер ${q.n}: не тот урок, задача или баллы`);
+  for (let seed = 1; seed <= 200; seed++) {
+    const P = X.make(T.rng(seed));
+    for (const q of X.parts) {
+      const b = T.tasks[q.task].build(P[q.id]);
+      checkBuild(q.task, 'экзамен', seed, b); text('экзамен', typeof q.text === 'function' ? q.text(P[q.id]) : q.text);
+      if (independent[q.task] && !independent[q.task](P[q.id], b)) fail(`экзамен ${seed}/${q.id}`, 'ответ не совпал с независимым решением');
+    }
+    text('лист экзамена', blocks(X.sheet({ P, part: () => '', theory: '', show: () => '' })));
+  }
+  if (X.test) {
+    const list = X.test.bank(), yes = list.filter(q => q[1]).length, least = X.test.size - 3;
+    list.forEach(q => said('утверждение', q[1] ? q[0] : '', q[2]));
+    if (yes < least || list.length - yes < least || new Set(list.map(q => q[0])).size !== list.length || list.some(q => !q[2])) fail('утверждения', 'не хватает верных или неверных, есть повтор или нет пояснения');
+  }
+  /* Ссылки внутри текстов */
+  const pages = new Set(['start', 'progress', 'exam', 'notes', ...T.topics.map(t => t.id), ...T.lessons.flatMap(l => [l.id, `${l.id}-see`, `${l.id}-do`])]);
+  let links = 0;
+  for (const h of [...T.lessons.map(l => l.body()), T.notes(), JSON.stringify(T.theory), JSON.stringify(C)]) for (const [, to] of h.matchAll(/href=\\?"#([\w-]+)/g)) { links++; if (!pages.has(to)) fail('ссылка', `#${to} никуда не ведёт`); }
+  /* Страницы отличаются только названием, описанием, местом хранения и файлами предмета */
+  const bare = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/<title>.*?<\/title>|<meta name="claude:search"[^>]*>|<h1>.*?<\/h1>|getItem\('[\w-]+'\)|<script src="(math|micro)\/[^"]+"><\/script>\s*/g, '');
+  if (bare('index.html') !== bare('micro.html')) fail('страницы', 'общая часть index.html и micro.html разошлась');
+  if (!page.includes(`getItem('${C.key}')`)) fail('страница', 'место хранения не то, что в настройках тренажёра');
+  console.log(`экзамен: ${200 * X.parts.length} решений, ссылок ${links}`);
   console.log(`тексты: уроков ${T.lessons.length}, равенств ${checks - was}`);
 }
 

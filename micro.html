@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Тренажёрка по микроэкономике</title>
+<meta name="claude:search" content="Тренажёрка — интерактивный тренажёр по микроэкономике с нуля: спрос и предложение, рыночное равновесие, дефицит и избыток, эластичность и выручка, налог, излишки и потери общества. Ученик идёт по пути из коротких уроков: объяснение простым языком с живыми графиками, разбор каждого числа по шагам, бесконечные примеры с проверкой. Есть страница прогресса, пробная контрольная на 40 баллов и шпаргалка. Сине-белая страница в клетку, как тетрадь.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Golos+Text:wght@400..700&family=STIX+Two+Text:ital,wght@0,400..700;1,400..700&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<script>
+  /* До загрузки остального: какая страница и бывал ли здесь ученик. Тогда приветствие сразу нужного размера */
+  document.body.dataset.page = location.hash.length > 1 ? 'wait' : 'start';
+  try { if (JSON.parse(localStorage.getItem('micro-market')).P.last) document.body.dataset.back = ''; } catch (e) { /* первый раз или хранилища нет */ }
+</script>
+<script src="js/logo.js"></script>
+<header class="top"><div class="wrap">
+  <a class="name" href="#start" aria-label="Тренажёрка, на главную"><svg class="mark" aria-hidden="true"><use href="#logo-mark"/></svg><svg class="word" aria-hidden="true"><use href="#logo-word"/></svg></a>
+  <nav aria-label="Разделы"><a href="#start">Уроки</a><a href="#progress">Прогресс</a><a href="#exam">Экзамен</a><a href="#notes">Шпаргалка</a></nav>
+</div></header>
+<main>
+  <section class="hello new"><div class="wrap">
+    <div class="logo" role="img" aria-label="Тренажёрка"><svg class="seal"><use href="#logo-seal"/></svg><svg class="word"><use href="#logo-word"/></svg></div>
+    <h1>Микроэкономика</h1>
+    <p id="say"></p>
+    <div id="bar"></div>
+    <div class="nav" id="go"></div>
+  </div></section>
+  <div id="page"></div>
+</main>
+<footer class="foot"><div class="wrap"><svg class="word" aria-hidden="true"><use href="#logo-word"/></svg><p id="saved"></p></div></footer>
+<script src="js/core.js"></script>
+<script src="js/spec.js"></script>
+<script src="js/boards.js"></script>
+<script src="js/text.js"></script>
+<script src="js/figkit.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/player.js"></script>
+<script src="micro/course.js"></script>
+<script src="micro/kit.js"></script>
+<script src="micro/tasks-base.js"></script>
+<script src="micro/tasks-market.js"></script>
+<script src="micro/tasks-events.js"></script>
+<script src="micro/tasks-elastic.js"></script>
+<script src="micro/tasks-gov.js"></script>
+<script src="micro/figures.js"></script>
+<script src="micro/lessons.js"></script>
+<script src="micro/theory.js"></script>
+<script src="micro/notes.js"></script>
+<script src="js/exam.js"></script>
+<script src="js/progress.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

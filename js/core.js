@@ -110,7 +110,7 @@ window.T = window.T || {};
     };
     return html => String(html).replace(RUN, run => (plain(run).length <= 25 ? hold(run)
       : run.split(/(?: |&nbsp;)=(?: |&nbsp;)/).map((p, i) => hold((i ? '=&nbsp;' : '') + p)).join(' ')))
-      .replace(/ ([=+−·:×≠≤≥≈]) (?=\S)/g, ' $1&nbsp;').replace(/([\d>])-(?=[а-яё]{1,3}(?![а-яё]))/g, '$1-\u2060').replace(/([\d>]) (?=кг)/g, '$1&nbsp;')
+      .replace(/ ([=+−·:×≠≤≥≈]) (?=\S)/g, ' $1&nbsp;').replace(/([\d>])-(?=[а-яё]{1,3}(?![а-яё]))/g, '$1-\u2060').replace(/([\d>]) (?=кг|₽|шт\.|%)/g, '$1&nbsp;')
       .replace(INTO, '$1$2</span>').replace(GLUE, (all, open = '', x, close = '', end) => (!open === !close ? (open || end || !x.startsWith('<') || !x.endsWith('>') ? nw(all) : all) : open + nw(x) + close + end));
   })();
 

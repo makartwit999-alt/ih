@@ -96,7 +96,7 @@
   const place = l => {
     if (!l.tasks.length || isDone(l)) return '#' + l.id;
     const i = l.tasks.findIndex(x => count(x) < need(x)), x = l.tasks[i], n = l.tasks.length > 1 ? `-${i + 1}` : '';
-    if (P.seen[keyOf(x)] || count(x)) return `#${l.id}-do${n}`;
+    if (P.seen[keyOf(x)] || count(x) || W[`${l.id}/${i}`]) return `#${l.id}-do${n}`; // в W лежит начатый пример
     return P.seen[l.id] || i ? `#${l.id}-see${n}` : '#' + l.id;
   };
 

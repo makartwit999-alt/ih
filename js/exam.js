@@ -24,11 +24,12 @@
     };
     const save = () => cfg.save(S);
     const vals = id => S.vals[id] || (S.vals[id] = {});
+    const read = q => { const cells = B[q.id].final.boards.flatMap(T.cellsOf).filter(([, c]) => c.ask); return { cells, ...T.readCells(cells, vals(q.id)) }; };
 
     function grade() {
       res = {};
       for (const q of PARTS) {
-        const f = B[q.id].final, cells = f.boards.flatMap(T.cellsOf).filter(([, c]) => c.ask), { got, bad, empty, odd } = T.readCells(cells, vals(q.id));
+        const f = B[q.id].final, { cells, got, bad, empty, odd } = read(q);
         const get = k => got.get(k), blank = cells.every(([k]) => !(vals(q.id)[k] || '').trim());
         const ok = !odd.length && !empty.length && (f.accept ? f.accept(get) : !bad.length);
         res[q.id] = { ok, blank, bad: odd.length ? odd : f.accept ? [] : bad.map(b => b[0]), why: blank ? 'Ответа нет.' : odd.length ? 'Выделенное не похоже на число.' : empty.length ? 'Заполнено не всё.' : ok ? '' : (f.wrong && f.wrong(get)) || 'Ответ не сходится.' };
@@ -52,7 +53,7 @@
     /* Самопроверка: после сдачи отмечают, что есть на листе */
     const ticks = () => (S.sent ? `<fieldset class="tick"><legend>Отметь, что есть у тебя на листе</legend>${C.check.list().map(([x, w], i) => `<label><input type="checkbox" data-tick="${i}" ${S.tick[i] ? 'checked' : ''}><span>${tx(x)}</span><b>${w}</b></label>`).join('')}<p class="note">${C.check.note}</p></fieldset>` : `<p class="note">${C.check.wait}</p>`);
     /* Утверждения: после сдачи под каждым написано, верно ли это и почему */
-    const says = () => `<ul class="yn">${test.map(([t, ok, why], i) => `<li><span>${tx(t)}${S.sent ? `<small class="${S.says[i] === ok ? 'ok' : 'no'}">${S.says[i] === ok ? 'Да, ' : S.says[i] === undefined ? 'Ответа нет. ' : 'Нет, '}${S.says[i] === undefined ? (ok ? 'Это верно. ' : 'Это неверно. ') : ok ? 'это верно. ' : 'это неверно. '}${tx(why)}</small>` : ''}</span><span class="seg" role="group" aria-label="Верно или неверно">${[true, false].map(a => `<button type="button" data-say="${i}" data-a="${a}" aria-pressed="${S.says[i] === a}" class="${S.sent ? (a === ok ? 'right' : S.says[i] === a ? 'wrong' : '') : ''}" ${S.sent ? 'disabled' : ''}>${a ? 'Верно' : 'Неверно'}</button>`).join('')}</span></li>`).join('')}</ul>`;
+    const says = () => `<ul class="yn">${test.map(([t, ok, why], i) => `<li><span>${tx(t)}${S.sent ? `<small class="${S.says[i] === ok ? 'ok' : 'no'}">${S.says[i] === ok ? 'Да, ' : S.says[i] === undefined ? 'Ответа нет. ' : 'Нет, '}${S.says[i] === undefined ? (ok ? 'Это верно. ' : 'Это неверно. ') : ok ? 'это верно. ' : 'это неверно. '}${tx(why)}</small>` : ''}</span><span class="seg" role="group" aria-label="Верно или неверно">${[true, false].map(a => `<button type="button" data-say="${i}" data-a="${a}" aria-pressed="${S.says[i] === a}"${S.sent ? ` class="${S.says[i] !== a ? '' : a === ok ? 'right' : 'wrong'}" disabled` : ''}>${a ? 'Верно' : 'Неверно'}</button>`).join('')}</span></li>`).join('')}</ul>`;
     function draw() {
       const sum = S.sent ? score() : 0;
       el.innerHTML = `
@@ -78,8 +79,8 @@
         const b = el.querySelector(`[data-show="${t.dataset.show}"]`); b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest' });
       } else if (t.dataset.act === 'again') { S = fresh(); sure = false; make(); draw(); save(); scrollTo({ top: 0 }); }
       else if (t.dataset.act === 'send') {
-        const none = [...(C.test && Object.keys(S.says).length < test.length ? ['1'] : []), ...PARTS.filter(q => !Object.values(vals(q.id)).some(x => x.trim())).map(q => q.n)];
-        if (none.length && !sure) { sure = true; el.querySelector('[data-warn]').innerHTML = `<div class="hm">Пустые номера: ${none.join(', ')}. Нажми «Сдать работу» ещё раз, если так и нужно.</div>`; return; }
+        const none = [...(C.test && Object.keys(S.says).length < test.length ? ['1'] : []), ...PARTS.filter(q => read(q).empty.length).map(q => q.n)];
+        if (none.length && !sure) { sure = true; el.querySelector('[data-warn]').innerHTML = `<div class="hm">Заполнено не всё: ${none.join(', ')}. Нажми «Сдать работу» ещё раз, если так и нужно.</div>`; return; }
         S.sent = true; S.at = Date.now(); grade(); report(); draw(); save();
         T.pad.hide(); const r = el.querySelector('#result'); r.focus({ preventScroll: true }); scrollTo({ top: 0 });
       }

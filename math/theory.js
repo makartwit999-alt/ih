@@ -1,7 +1,7 @@
 /* Вопрос 1 (теория): готовый ответ с переводом на простой язык и зачёт по нему */
 (T => {
   'use strict';
-  const { tx, ui } = T, { p, h, bd } = ui, { matrix, F } = T;
+  const { ui, matrix, F } = T, { p, h } = ui;
 
   /* [что писать, что это значит простыми словами] */
   const ANSWER = [
@@ -40,32 +40,13 @@
   function answer() {
     return p('Вопрос звучит так: «Обратная матрица. Условия обратимости матрицы». За него дают 9 баллов — столько же, сколько за метод потенциалов.',
       'Крупный текст можно писать на листе. Серым рядом — что он значит. Критериев оценки в билете нет, поэтому пиши всё: определение, теорему с доказательством, формулу и пример.') +
-      `<p><button type="button" class="b2" data-hide aria-pressed="false">Спрятать текст и проверить себя</button></p>
-      <div class="ans">${ANSWER.map(([t, w, m]) => `<section><h3>${t}</h3><div class="wr" data-open><div>${w.map(x => `<p>${tx(x)}</p>`).join('')}</div></div><p class="mean">${tx(m)}</p></section>`).join('')}
-        <section><h3>Пример</h3><div class="wr" data-open><div>
-          ${p('$det A = 1 * 4 - 2 * 3 = -2 != 0$, значит, матрица обратима.')}
-          ${T.show([matrix('p', [[1, 2], [3, 4]], { title: T.v('A') }), matrix('r', [[4, -2], [-3, 1]], { title: T.Astar, sign: '→' }), matrix('q', [[-2, 1], [F(3, 2), F(-1, 2)]], { title: T.Ainv, sign: ': (−2) =' })])}
-          ${p('Проверка: $A * A^-1 = E$.')}</div></div><p class="mean">Короткий пример показывает, что формула не просто заучена. Возьми матрицу 2×2, это минута работы. Числа главной диагонали меняем местами, у двух других меняем знак, потом всё делим на определитель.</p></section></div>` +
+      T.learn([...ANSWER, ['Пример',
+        p('$det A = 1 * 4 - 2 * 3 = -2 != 0$, значит, матрица обратима.') +
+        T.show([matrix('p', [[1, 2], [3, 4]], { title: T.v('A') }), matrix('r', [[4, -2], [-3, 1]], { title: T.Astar, sign: '→' }), matrix('q', [[-2, 1], [F(3, 2), F(-1, 2)]], { title: T.Ainv, sign: ': (−2) =' })]) +
+        p('Проверка: $A * A^-1 = E$.'), 'Короткий пример показывает, что формула не просто заучена. Возьми матрицу 2×2, это минута работы. Числа главной диагонали меняем местами, у двух других меняем знак, потом всё делим на определитель.']]) +
       h('Как это выучить') +
       ui.ol('Читай серые пояснения, пока смысл не станет понятен. После этого основной текст запоминается намного легче.', 'Нажми «Спрятать текст» и проговори каждый блок по памяти. Нажатие на блок откроет его.', 'Напиши весь ответ на бумаге, не подглядывая.', 'Сдай зачёт в следующем уроке.');
   }
-  const bindAnswer = root => {
-    const b = root.querySelector('[data-hide]'), box = root.querySelector('.ans');
-    if (!b) return;
-    b.addEventListener('click', () => {
-      const on = b.getAttribute('aria-pressed') !== 'true';
-      b.setAttribute('aria-pressed', on); b.textContent = on ? 'Показать весь текст' : 'Спрятать текст и проверить себя';
-      box.querySelectorAll('.wr').forEach(w => cover(w, on));
-    });
-    const cover = (w, on) => {
-      w.classList.toggle('shut', on);
-      w.firstElementChild.inert = on;
-      const old = w.querySelector(':scope > button'); if (old) old.remove();
-      if (on) w.insertAdjacentHTML('beforeend', '<button type="button">Показать</button>');
-    };
-    box.addEventListener('click', e => { const t = e.target.closest('.wr > button'); if (t) cover(t.parentNode, false); });
-  };
-
   const { one, order, yes } = T.asking;
   const QUIZ = [
     one('Что значит «$A^-1$ — обратная к $A$»?', 'Это определение. Оба произведения должны дать $E$.', '$A * A^-1 = A^-1 * A = E$',
@@ -92,7 +73,7 @@
   ];
 
   T.theory = {
-    answer, bindAnswer,
+    answer,
     quiz: { list: QUIZ, pass: 'Теория сдана. Теперь напиши весь ответ на бумаге по памяти — на экзамене понадобится именно это.', fail: 'Для зачёта нужно не больше одной ошибки. Перечитай готовый ответ и попробуй ещё раз.', link: ['inv-8', 'Готовый ответ'] },
     intro: () => p('Десять коротких вопросов. Среди них три доказательства, которые нужно собрать по строчкам. Зачёт — не больше одной ошибки.'),
     /* Самопроверка на пробном экзамене: пункт и примерный вес */

@@ -11,6 +11,7 @@
     if (op === '*') return '&nbsp;·&nbsp;';
     if (op) return ' ' + (op === '-' ? '−' : op) + '&nbsp;';
     if (t.startsWith('1/(')) return `<span class="fr"><span>1</span><span>det&nbsp;${v('A')}</span></span>`;
+    if (/^[A-Z]{2,}$/.test(t)) return `<i class="v">${t}</i>`; // TR, CS — одно имя из двух букв
     return { 'det ': 'det&nbsp;', '<=': '≤', '>=': '≥', '->': '→', '!=': '≠', '-': '−', '*': '·' }[t] || t;
   }) + '</span>';
   const tx = s => T.tidy(String(s).replace(/\$([^$]+)\$/g, (_, q) => M(q)));
@@ -25,6 +26,6 @@
   const eg = (...t) => `<div class="eg">${t.map(x => `<p>${tx(x)}</p>`).join('')}</div>`;
   const bd = (boards, extra) => `<div class="paper"><div class="boards">${T.show(boards, extra)}</div></div>`;
   const fig = name => `<div class="fig" data-figure="${name}"></div>`;
-  const acts = (...rows) => `<dl class="acts">${rows.map(([a, m, t]) => `<div><dt>${a}</dt><dd><p class="big">${tx(m)}</p><p>${tx(t)}</p></dd></div>`).join('')}</dl>`;
+  const acts = (...rows) => `<dl class="acts">${rows.map(([a, m, t]) => `<div><dt>${tx(a)}</dt><dd><p class="big">${tx(m)}</p><p>${tx(t)}</p></dd></div>`).join('')}</dl>`;
   Object.assign(T, { ui: { p, h, ul, ol, rule, eg, bd, fig, acts } });
 })(window.T);

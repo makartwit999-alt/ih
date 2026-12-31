@@ -10,7 +10,7 @@
   const strip = groups => `<span class="strip" aria-hidden="true">${groups.map(g => `<span style="flex-grow:${g.length}">${g.map(c => `<i class="${c}"></i>`).join('')}</span>`).join('')}</span>`;
   const boxes = (c, n) => strip([Array.from({ length: n }, (_, i) => (i < c ? 'on' : ''))]);
   const lessonStrip = () => { const cur = G.here(); return strip(G.topics().map(t => ofTopic(t).map(l => (G.isDone(l) ? 'on' : l === cur ? 'now' : '')))); };
-  const goOn = () => { const cur = G.here(); return !cur ? '<a class="b1" href="#exam">Пробный экзамен</a>' : `<a class="b1" href="${G.place(cur)}">${G.begun() ? `Продолжить: ${brief(cur)}` : 'Начать с нуля'}</a>`; };
+  const goOn = () => { const cur = G.here(); return !cur ? '<a class="b1" href="#exam">Пробный экзамен</a>' : `<a class="b1" href="${G.place(cur)}">${G.begun() ? `Продолжить: <span>${brief(cur)}</span>` : 'Начать с нуля'}</a>`; };
 
   /* ---------- Главная: приветствие и один путь сверху вниз ---------- */
   const opened = new Set(); // раскрытые темы
@@ -90,8 +90,7 @@
     paint();
     page.querySelectorAll('[data-figure]').forEach(f => T.figures[f.dataset.figure](f, C.figure || {}));
     T.drawPaths(page);
-    if (C.bind) C.bind(page);
-    if (l.kind === 'answer') page.querySelector('[data-read]').addEventListener('click', () => { G.pass(l.id); });
+    if (l.kind === 'answer') { T.bindLearn(page); page.querySelector('[data-read]').addEventListener('click', () => { G.pass(l.id); }); }
     const qz = page.querySelector('[data-quiz]');
     if (qz) T.quiz(qz, { ...T.theory.quiz, onDone: ok => { G.at(l); if (ok) { G.pass(l.id); (l.also || []).forEach(G.pass); } paint(); G.save(); return ok ? { next: next() } : null; } });
 

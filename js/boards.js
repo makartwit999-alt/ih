@@ -91,6 +91,11 @@
       return `<figure class="bd tp" data-b="${b.id}"${b.path && signs ? ` data-path="${b.path.map(q => q.join(':')).join(' ')}"` : ''}>${cap(b.title)}<div class="tpw"><table>${head}${rows}${foot}</table></div></figure>`;
     },
 
+    grid(b, ctx) {
+      const td = (c, key) => (c.text !== undefined ? `<th scope="row">${c.text}</th>` : `<td data-k="${key}">${inner(key, c, ctx)}</td>`);
+      return `<figure class="bd gd" data-b="${b.id}">${cap(b.title)}<table><thead><tr>${b.head.map(t => (t ? `<th scope="col">${t}</th>` : '<td></td>')).join('')}</tr></thead><tbody>${b.cells.map((row, r) => `<tr>${row.map((c, k) => td(c, `${b.id}:${r}:${k}`)).join('')}</tr>`).join('')}</tbody></table></figure>`;
+    },
+
     /* Таблица в том виде, в каком она напечатана на экзамене */
     exam(b) {
       return `<figure class="bd ex" data-b="${b.id}"><table><tr><td class="corner"></td>${b.d.map(x => `<td>${x}</td>`).join('')}</tr>${b.s.map((x, r) => `<tr><td>${x}</td>${b.cost[r].map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></figure>`;

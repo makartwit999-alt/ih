@@ -13,7 +13,7 @@
   /* ---------- Экранная клавиатура для телефона: на обычной нет минуса и дроби рядом ---------- */
   const pad = (() => {
     let el, input;
-    const keys = ['1', '2', '3', '−', '⌫', '4', '5', '6', T.comma ? ',' : '/', '→', '7', '8', '9', '0', '✓'];
+    const keys = () => ['1', '2', '3', '−', '⌫', '4', '5', '6', T.comma ? ',' : '/', '→', '7', '8', '9', '0', '✓']; // предмет подключается позже, поэтому не сразу
     const names = { '⌫': 'Стереть', '→': 'Следующая клетка', '✓': 'Проверить', '−': 'Минус', '/': 'Дробная черта', ',': 'Запятая' };
     const type = () => input.dispatchEvent(new Event('input', { bubbles: true }));
     const press = k => {
@@ -28,7 +28,7 @@
     const make = () => {
       el = document.createElement('div');
       el.className = 'pad'; el.hidden = true;
-      el.innerHTML = keys.map(k => `<button type="button" data-p="${k}"${names[k] ? ` aria-label="${names[k]}"` : ''} class="${/\d/.test(k) ? '' : k === '✓' ? 'go' : 'op'}">${k}</button>`).join('');
+      el.innerHTML = keys().map(k => `<button type="button" data-p="${k}"${names[k] ? ` aria-label="${names[k]}"` : ''} class="${/\d/.test(k) ? '' : k === '✓' ? 'go' : 'op'}">${k}</button>`).join('');
       el.addEventListener('pointerdown', e => e.preventDefault()); // не отнимать фокус у поля
       el.addEventListener('mousedown', e => e.preventDefault());
       el.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) press(b.dataset.p); });
@@ -64,6 +64,7 @@
       const row = b.rows.find(q => q.key === r);
       return [`строка ${row.name}`, c === 'b' ? 'св. член' : c === 'q' ? 'отношение' : `столбец ${b.cols[+c]}`];
     }
+    if (b.kind === 'grid') { const a = b.cells[+r][0]; return [a.text || (b.at ? b.at(a.v) : ''), '']; }
     if (b.kind === 'transport') return ['', r === 'u' ? T.v('u', +c + 1) : r === 'v' ? T.v('v', +c + 1) : `клетка ${T.v('A', +r + 1)}${T.v('B', +c + 1)}`];
     return ['', ''];
   }
@@ -153,10 +154,10 @@
             <div class="o1"><h4>${step.name}</h4>
               <div class="say">${say.map(t => `<p>${tidy(t)}</p>`).join('')}</div>
               ${step.rule ? `<p class="rule">${tidy(step.rule)}</p>` : ''}</div>
-            <div class="paper o2"><div class="boards${cx.pick && !S.solved ? ' picking' : ''}">${boards.map(b => T.renderBoard(b, cx)).join('')}</div></div>
-            ${step.figure && open ? '<div class="fig o3" data-fig></div>' : ''}
+            ${boards.length ? `<div class="paper o2"><div class="boards${cx.pick && !S.solved ? ' picking' : ''}">${boards.map(b => T.renderBoard(b, cx)).join('')}</div></div>` : ''}
+            ${step.figure && (open || step.figure.first) ? '<div class="fig o3" data-fig></div>' : ''}
             <div class="o4">${quiz()}<div class="msg" role="status">${told()}</div></div>
-            ${old ? `<p class="tip o4">${open ? 'Нажми на любое число в таблице — увидишь, откуда оно взялось.' : 'Непонятно, откуда взялось какое-то число? Нажми на него.'}</p>` : ''}
+            ${old ? `<p class="tip o4">${open ? 'Нажми на любое число — увидишь, откуда оно взялось.' : 'Непонятно, откуда взялось какое-то число? Нажми на него.'}</p>` : ''}
             <div class="o6">${open && step.after ? `<p class="after">${tidy(step.after)}</p>` : ''}${buttons(last)}</div>
           </div>
           <div class="pl-side"><div class="why o5" data-why aria-live="polite"></div>${side ? calcList(list) : ''}</div>
@@ -203,7 +204,7 @@
         return `${head}<button type="button" class="cx" data-cell="${k}"><b>${num(c.v)}</b><span>${path(c.calc)}</span></button>`;
       }).join('');
       const body = `<div class="cxs">${rows}</div>`;
-      return S.mode === 'watch' ? `<section class="all o7"><h5>Все числа этого шага</h5><p class="tip">Нажми на строчку или на число в таблице. Подсветятся клетки, из которых оно получилось.</p>${body}</section>`
+      return S.mode === 'watch' ? `<section class="all o7"><h5>Все числа этого шага</h5><p class="tip">Нажми на строчку или на число выше. Подсветятся числа, из которых оно получилось.</p>${body}</section>`
         : `<details class="all o7"><summary>Откуда взялось каждое число</summary>${body}</details>`;
     }
 

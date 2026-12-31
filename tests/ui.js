@@ -1,12 +1,13 @@
 /* Проверка страницы в настоящем браузере: node tests/ui.js math|micro [часть,часть]
    Нужен Playwright с Chromium. Без названий идут все части сразу, в разных вкладках.
-   Здесь общее: разобрать и решить все уроки. Своё у каждого тренажёра — в ui-math.js и ui-micro.js */
+   Здесь: просмотреть и решить все уроки. Путь ученика, экзамен, рисунки, клавиатура и сохранение — в ui-parts.js,
+   чем тренажёры отличаются — в ui-math.js и ui-micro.js */
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
 const course = process.argv[2], file = { math: 'index.html', micro: 'micro.html' }[course];
 if (!file) { console.error('Какой тренажёр: math или micro?'); process.exit(2); }
-const URL = 'file://' + path.resolve(__dirname, '..', file), own = require(`./ui-${course}.js`)(URL), { journey, rest, taps, store } = own;
+const URL = 'file://' + path.resolve(__dirname, '..', file), own = require(`./ui-${course}.js`), { journey, rest, turn, taps, store } = require('./ui-parts.js')(URL);
 const only = (process.argv[3] || '').split(',').filter(Boolean);
 
 /* Выполняется внутри страницы */
@@ -60,6 +61,17 @@ const lib = () => {
     if (/\/\d/.test(i.value) && i !== document.activeElement && !s) fail(`${where}: «${i.value}» не стала дробью`);
     if (s ? b.left < a.left + 1 || b.right > a.right - 1 || b.top < a.top || b.bottom > a.bottom : i.scrollWidth > i.clientWidth + 1) fail(`${where}: в поле не помещается «${i.value}» (${s ? `${Math.round(b.width)}×${Math.round(b.height)} в ${Math.round(a.width)}×${Math.round(a.height)}` : `${i.scrollWidth} > ${i.clientWidth}`})`);
   });
+  /* Рисунки: подписи и точки не вылезают за край, подписи не ложатся друг на друга */
+  const drawn = (where, root) => root.querySelectorAll('svg.mk').forEach(svg => {
+    const box = svg.getBoundingClientRect(), out = r => r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1;
+    if (!box.width || !svg.children.length) return fail(`${where}: пустой рисунок`);
+    const all = [...svg.querySelectorAll('text')].filter(t => t.textContent.trim()).map(t => [t.textContent.trim(), t.getBoundingClientRect()]);
+    for (const c of svg.querySelectorAll('circle')) if (out(c.getBoundingClientRect())) fail(`${where}: точка за краем рисунка`);
+    all.forEach(([s, r], i) => {
+      if (out(r)) fail(`${where}: подпись «${s}» вылезла за рисунок`);
+      all.slice(i + 1).forEach(([z, q]) => { if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 5) fail(`${where}: подписи «${s}» и «${z}» легли друг на друга`); });
+    });
+  });
   const junk = where => { const m = document.body.innerText.match(/undefined|NaN|\[object|\$|@|null/); if (m) fail(`${where}: в тексте «${m[0]}»`); };
   /* Любое число на листе можно нажать, и оно скажет, откуда взялось. all — и те, что считают на этом шаге */
   const taps = (where, step, all) => {
@@ -71,7 +83,7 @@ const lib = () => {
   /* Задача, которая сейчас на экране: её состояние и пошаговое решение. at — ступень урока */
   const built = (l, i, at = 'do') => { const x = l.tasks[i], S = saved().W[`${l.id}/${i}${at === 'see' ? '/see' : ''}`], t = T.tasks[x.task]; return [S, t.build(S.fixed && x.fixed ? x.fixed : t.make(T.rng(S.seed), S.lvl))]; };
   const put = (inp, v) => { inp.focus(); inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); clip('Пишем ответ'); inp.blur(); clip('Ответ записан'); };
-  const txt = v => (v.d === 1 ? String(v.n) : `${v.n}/${v.d}`).replace('-', '−');
+  const txt = T.txt; // как показывает сам тренажёр: 16/3 или 2,5
   /* Решить по шагам задачу, которая открыта. dirty — на каждом шаге ошибка, подсказки и нажатия на все числа */
   let early = 0;
   const work = (l, i, dirty) => {
@@ -113,7 +125,7 @@ const lib = () => {
     }
     fail(`${at}: решение не закончилось`);
   };
-  return { $, $$, T, bad, fail, tick, saved, to, stage, wide, tiny, small, spill, clip, junk, taps, built, put, txt, work, early: () => early };
+  return { $, $$, T, bad, fail, tick, saved, to, stage, wide, tiny, small, spill, clip, drawn, junk, taps, built, put, txt, work, early: () => early };
 };
 
 /* Разбор: все уроки, все шаги, каждое число; ширина и подсветка */
@@ -213,11 +225,13 @@ const solve = async () => {
 
 (async () => {
   const browser = await chromium.launch();
-  const jobs = {}, inPage = new Set([watch, solve, journey, rest]);
+  const jobs = {}, inPage = new Set([watch, solve, journey, rest, turn, own.figures]);
   for (const [w, h] of [[360, 740], [400, 860], [720, 1000], [1280, 900]]) jobs['watch' + w] = [w, h, watch];
   jobs.solve360 = [360, 740, solve]; jobs.solve1280 = [1280, 900, solve];
   for (const w of [360, 390, 640, 721, 1280]) jobs['journey' + w] = [w, 800, journey];
-  jobs.rest390 = [390, 844, rest]; jobs.rest1280 = [1280, 900, rest]; jobs.pad390 = [390, 844, taps]; jobs.store390 = [390, 844, store];
+  jobs.rest390 = [390, 844, rest]; jobs.rest1280 = [1280, 900, rest]; jobs.figs390 = [390, 844, own.figures];
+  for (const w of [320, 360, 720, 1280]) jobs['turn' + w] = [w, 800, turn];
+  jobs.pad390 = [390, 844, taps]; jobs.store390 = [390, 844, store];
   let failed = 0;
   const run = async (name, [width, height, fn]) => {
     const t = Date.now(), phone = width < 500;
@@ -226,7 +240,7 @@ const solve = async () => {
     p.on('pageerror', e => errs.push(`${e.message} ${(e.stack || '').split('\n')[1] || ''}`));
     p.on('console', m => m.type() === 'error' && !/ERR_|Failed to load/.test(m.text()) && errs.push(m.text()));
     await p.goto(URL); await p.evaluate(s => { window.LIB = s; }, lib.toString());
-    const res = inPage.has(fn) ? await p.evaluate(`(${fn.toString()})()`) : await fn(p);
+    const res = inPage.has(fn) ? await p.evaluate(`(${fn.toString()})(${JSON.stringify(own.D)})`) : await fn(p, { ...own.D, old: own.old });
     const lines = [...new Set([...errs.map(e => 'Ошибка в консоли: ' + e), ...res.bad])];
     if (fn === rest || fn === solve) { // после перезагрузки прогресс на месте
       const before = await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem(window.T.course.key)).P));

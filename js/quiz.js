@@ -1,4 +1,4 @@
-/* Зачёт по теории: вопросы идут по одному, к каждому неверному ответу есть пояснение.
+/* Теория: готовый ответ, который учат, и зачёт по нему. Вопросы идут по одному, к каждому неверному ответу есть пояснение.
    cfg: list — вопросы, pass и fail — что сказать в конце, link — куда вернуться, onDone(сдано) */
 (T => {
   'use strict';
@@ -9,6 +9,26 @@
   const order = (q, tell, ...lines) => ({ type: 'order', q, tell, lines });
   const yes = (q, tell, ...items) => ({ type: 'yes', q, tell, items });
   T.asking = { one, order, yes };
+
+  /* Готовый ответ: крупно — что писать на листе, рядом — что это значит. Крупное можно спрятать и вспоминать по памяти.
+     list: [заголовок, [абзацы] или готовая разметка, пояснение] */
+  T.learn = list => `<p><button type="button" class="b2" data-hide aria-pressed="false">Спрятать текст и проверить себя</button></p>
+    <div class="ans">${list.map(([t, w, m]) => `<section><h3>${t}</h3><div class="wr" data-open><div>${Array.isArray(w) ? w.map(x => `<p>${tx(x)}</p>`).join('') : w}</div></div><p class="mean">${tx(m)}</p></section>`).join('')}</div>`;
+  T.bindLearn = root => {
+    const b = root.querySelector('[data-hide]'), box = root.querySelector('.ans');
+    const cover = (w, on) => {
+      w.classList.toggle('shut', on);
+      w.firstElementChild.inert = on;
+      const old = w.querySelector(':scope > button'); if (old) old.remove();
+      if (on) w.insertAdjacentHTML('beforeend', '<button type="button">Показать</button>');
+    };
+    b.addEventListener('click', () => {
+      const on = b.getAttribute('aria-pressed') !== 'true';
+      b.setAttribute('aria-pressed', on); b.textContent = on ? 'Показать весь текст' : 'Спрятать текст и проверить себя';
+      box.querySelectorAll('.wr').forEach(w => cover(w, on));
+    });
+    box.addEventListener('click', e => { const t = e.target.closest('.wr > button'); if (t) cover(t.parentNode, false); });
+  };
 
   T.quiz = (el, cfg) => {
     const r = T.rng(T.seed()), QUIZ = cfg.list, n = QUIZ.length;
@@ -44,9 +64,9 @@
       const ok = m => `<p class="ok">${m}</p>`, no = m => `<p class="no">${tx(m)}</p>`;
       if (q.type === 'one') { if (o.ok) { done = true; return draw(ok('Верно!')); } o.hit = true; slip(); return draw(no(o.no)); }
       if (q.type === 'order') {
-        if (o.k !== view.got) { slip(); return draw(no(view.got ? 'Не эта строчка. Подумай, что следует прямо из предыдущей.' : 'Начинают не с этого. Сначала записывают то, что нам дано.')); }
+        if (o.k !== view.got) { slip(); return draw(no(view.got ? 'Не эта строчка. Подумай, что следует прямо из предыдущей.' : T.course.chain.first)); }
         view.got++;
-        if (view.got === view.length) { done = true; return draw(ok('Верно, доказательство собрано.')); }
+        if (view.got === view.length) { done = true; return draw(ok(T.course.chain.done)); }
         return draw();
       }
       const a = t.dataset.a === 'true';
