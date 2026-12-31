@@ -36,21 +36,34 @@
 
     /* Сами линии: спрос идёт вниз, предложение вверх, пока помещаются */
     const ends = k => { const p = Math.min(P1 * 0.97, (Q1 * 0.98 + k.c) / k.d); return [qS(k, p), p]; };
-    const drawD = (k, cls) => { const a = Math.max(0, qD(k, P1)), z = Math.min(k.a, Q1); path('line', `mk-d${cls}`, [a, (k.a - a) / k.b], [z, (k.a - z) / k.b]); };
-    const drawS = (k, cls) => path('line', `mk-s${cls}`, k.c >= 0 ? [0, low(k)] : [-k.c, 0], ends(k));
-    const nameD = left => { const q = Math.min(m.a, Q1) * (left ? 0.72 : 0.86), p = (m.a - q) / m.b; if (left) name(X(q) - 8, Y(p) + 16, 'D', 'end', 'it'); else name(X(q) + 8, Y(p) - 7, 'D', 'start', 'it'); };
+    const ink = o.limit ? [[l, Y(o.limit[1]), W, Y(o.limit[1])]] : []; // что уже нарисовано: буквы D и S это обходят
+    const draw = (cls, a, z) => { path('line', cls, a, z); ink.push([X(a[0]), Y(a[1]), X(z[0]), Y(z[1])]); };
+    const drawD = (k, cls) => { const a = Math.max(0, qD(k, P1)), z = Math.min(k.a, Q1); draw(`mk-d${cls}`, [a, (k.a - a) / k.b], [z, (k.a - z) / k.b]); };
+    const drawS = (k, cls) => draw(`mk-s${cls}`, k.c >= 0 ? [0, low(k)] : [-k.c, 0], ends(k));
+    const letters = [], letter = (s, ...spots) => { // первое место, где буква помещается и не задевает линии и другую букву
+      const free = ([x, y, a]) => {
+        const xa = (a === 'end' ? x - 10 : x) - 2, xb = xa + 14, ya = y - 13, yb = y + 2;
+        return xb < W + 1 && ya > (xa < 80 ? 18 : 1) && yb < H - b && !letters.some(k => Math.abs(k[0] - xa) < 14 && Math.abs(k[1] - ya) < 15) && !ink.some(([x1, y1, x2, y2]) => {
+          const p = Math.max(xa, Math.min(x1, x2)), q = Math.min(xb, Math.max(x1, x2)), at = v => y1 + (y2 - y1) * (v - x1) / (x2 - x1 || 1);
+          return p <= q && Math.max(at(p), at(q)) > ya && Math.min(at(p), at(q)) < yb;
+        });
+      };
+      const [x, y, a] = spots.find(free) || spots[0]; name(x, y, s, a, 'it'); letters.push([(a === 'end' ? x - 10 : x) - 2, y - 13]);
+    };
+    const nameD = left => letter('D', ...(left ? [0.72, 0.8, 0.62] : [0.86, 0.8, 0.92, 0.72]).map(k => { const q = Math.min(m.a, Q1) * k, x = X(q), y = Y((m.a - q) / m.b); return left ? [x - 8, y + 16, 'end'] : [x + 8, y - 7, 'start']; }));
     const nameS = (k, s, right) => { // у верхнего конца линии: справа от неё или слева, длинная подпись — над концом
       const [q, p] = ends(k), x = X(q), y = Y(p), up = p > P1 * 0.96, w = s.length * 7.4;
       if (s.length > 1) name(up ? Math.max(l + 26 + w / 2, Math.min(W - 4 - w / 2, x)) : x, y - 9, s, up ? 'middle' : 'end');
-      else if (right && (!up || x + 24 < W)) name(up ? x + 9 : W - 4, y + (up ? 12 : 24), s, up ? 'start' : 'end', 'it'); else name(up ? x - 10 : x, y + (up ? 12 : -9), s, 'end', 'it');
+      else { const after = [[x + 9, y + 12, 'start'], [W - 4, y + 24, 'end'], [x - 4, y + 34, 'end']], before = [[x - 10, y + 12, 'end'], [x, y - 9, 'end'], [x - 22, y - 5, 'end']]; letter(s, ...(right ? [...after, ...before] : [...before, ...after])); }
     };
-    if (D) { if (o.old && o.old.a !== m.a) drawD(o.old, ' faint'); drawD(m, ''); nameD(o.old && m.a < o.old.a); }
+    if (D) { if (o.old && o.old.a !== m.a) drawD(o.old, ' faint'); drawD(m, ''); }
     if (S) {
       if (o.old && o.old.c !== m.c) drawS(o.old, ' faint');
       drawS(m, moved ? ' thin' : '');
       if (moved) drawS(moved, '');
       if (moved) { nameS(t > 0 ? m : moved, 'S', true); nameS(t > 0 ? moved : m, t > 0 ? 'S с налогом' : 'S без дотации'); } else nameS(m, 'S', o.old ? m.c < o.old.c : ends(m)[1] > P1 * 0.96);
     }
+    if (D) nameD(o.old && m.a < o.old.a);
     if (o.old) {
       const was = o.old;
       if (was.a !== m.a) { const p = 0.72 * Math.min(top(m), top(was)); arrow([qD(was, p), p], [qD(m, p), p]); }
